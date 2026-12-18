@@ -106,6 +106,7 @@ export function createInitialState(): GameState {
     lastAction: 'High Roller table. $10,000 buy-in. Press Deal to start.',
     isHandOver: true,
     waitingForHuman: false,
+    runout: false,
     history: [],
   };
 }
@@ -200,6 +201,7 @@ export function startNewHand(prev: GameState): GameState {
     lastAction: `Hand #${prev.handNumber + 1} — blinds posted.`,
     isHandOver: false,
     waitingForHuman: false,
+    runout: false,
     history: [],
   };
 
@@ -317,6 +319,7 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
     ...state,
     players,
     pot,
+    runout: false,
     currentBet,
     minRaise,
     lastAction,
@@ -368,12 +371,9 @@ function advanceStreet(state: GameState): GameState {
   const alive = state.players.filter((p) => !p.isFolded);
   if (alive.length <= 1) return awardPotToLastPlayer(state);
 
-  const stillToAct = canStillAct(state.players);
   let street: Street = state.street;
   let communityCards = state.communityCards;
   let deck = state.deck;
-
-  const goShowdown = stillToAct.length <= 1 && communityCards.length < 5;
 
   if (state.street === 'preflop') {
     street = 'flop';
@@ -394,8 +394,7 @@ function advanceStreet(state: GameState): GameState {
     return showdown(state);
   }
 
-  // Run out board if everyone all-in
-  let next: GameState = {
+  const next: GameState = {
     ...state,
     street,
     communityCards,
@@ -403,46 +402,21 @@ function advanceStreet(state: GameState): GameState {
     currentBet: 0,
     minRaise: state.bigBlind,
     players: resetStreetBets(state.players),
+    runout: false,
   };
 
-  while (
-    canStillAct(next.players).length <= 1 &&
-    next.communityCards.length < 5 &&
-    !onlyOneLeft(next.players)
-  ) {
-    if (next.street === 'flop') {
-      const d = dealCommunity(next, 1);
-      next = { ...next, street: 'turn', communityCards: d.cards, deck: d.deck };
-    } else if (next.street === 'turn') {
-      const d = dealCommunity(next, 1);
-      next = { ...next, street: 'river', communityCards: d.cards, deck: d.deck };
-    } else if (next.street === 'preflop') {
-      const d = dealCommunity(next, 3);
-      next = { ...next, street: 'flop', communityCards: d.cards, deck: d.deck };
-    } else break;
+  // Nobody left to bet: hold this street, then reveal the next one.
+  if (canStillAct(next.players).length <= 1) {
+    return {
+      ...next,
+      runout: true,
+      waitingForHuman: false,
+      lastAction: `All-in. ${streetLabel(street)}.`,
+    };
   }
 
-  if (
-    next.communityCards.length === 5 &&
-    (canStillAct(next.players).length <= 1 || goShowdown || next.street === 'river')
-  ) {
-    // If we ran out the board due to all-in, showdown
-    if (canStillAct(next.players).length <= 1) {
-      return showdown({ ...next, street: 'river' });
-    }
-  }
-
-  if (next.street === 'river' && canStillAct(next.players).length <= 1) {
-    return showdown(next);
-  }
-
-  // First to act: left of dealer
   const first = nextToAct(next.players, next.dealerIndex);
   const cur = next.players[first];
-
-  if (canStillAct(next.players).length === 0) {
-    return showdown({ ...next, street: 'river' });
-  }
 
   return {
     ...next,
@@ -450,6 +424,13 @@ function advanceStreet(state: GameState): GameState {
     waitingForHuman: cur.isHuman,
     lastAction: `${streetLabel(street)} dealt. ${cur.isHuman ? 'Your turn.' : cur.name + ' is thinking...'}`,
   };
+}
+
+export function resumeRunout(state: GameState): GameState {
+  if (state.isHandOver || !state.runout) return state;
+  if (onlyOneLeft(state.players)) return awardPotToLastPlayer(state);
+  if (state.communityCards.length >= 5) return showdown(state);
+  return advanceStreet(state);
 }
 
 function streetLabel(s: Street): string {
@@ -501,6 +482,7 @@ function awardPotToLastPlayer(state: GameState): GameState {
     lastAction: `${winner.name} wins ${formatMoney(state.pot)} (everyone folded).`,
     isHandOver: true,
     waitingForHuman: false,
+    runout: false,
     street: 'showdown',
   });
 }
@@ -586,6 +568,7 @@ function showdown(state: GameState): GameState {
     lastAction: `Showdown — ${remainingPotDesc}.`,
     isHandOver: true,
     waitingForHuman: false,
+    runout: false,
     street: 'showdown',
   });
 }

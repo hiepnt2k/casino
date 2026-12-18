@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { GameState, Street } from '@/lib/poker/types';
-import { applyAction, createInitialState, seatRole, startNewHand } from '@/lib/poker/gameEngine';
+import { applyAction, createInitialState, resumeRunout, seatRole, startNewHand } from '@/lib/poker/gameEngine';
 import { decideBotAction } from '@/lib/poker/ai';
 import { formatMoney } from '@/lib/poker/format';
 import { CardView } from './CardView';
@@ -53,10 +53,23 @@ export function GameTable() {
 
   useEffect(() => {
     if (state.isHandOver || state.waitingForHuman) return;
+
+    const key = ++turnKey.current;
+
+    if (state.runout) {
+      const t = window.setTimeout(() => {
+        setState((current) => {
+          if (key !== turnKey.current) return current;
+          if (!current.runout || current.isHandOver) return current;
+          return resumeRunout(current);
+        });
+      }, 1700);
+      return () => window.clearTimeout(t);
+    }
+
     const bot = state.players[state.currentPlayerIndex];
     if (!bot || bot.isHuman || bot.isFolded || bot.isAllIn) return;
 
-    const key = ++turnKey.current;
     const delay = 1600 + Math.random() * 1400;
     const t = setTimeout(() => {
       setState((current) => {
@@ -171,7 +184,8 @@ export function GameTable() {
         {state.players.map((player, i) => {
           const pos = SEAT_LAYOUT[i];
           if (!pos) return null;
-          const showCards = player.isHuman || (showdown && !player.isFolded && state.handNumber > 0);
+          const showCards =
+            player.isHuman || ((showdown || state.runout) && !player.isFolded && state.handNumber > 0);
           const isActive = !state.isHandOver && state.currentPlayerIndex === i;
           return (
             <div key={player.id} className={pos.className}>
@@ -181,6 +195,7 @@ export function GameTable() {
                 isActive={isActive}
                 showCards={showCards}
                 isWinner={winnerIds.has(player.id) && state.isHandOver}
+                winAmount={state.winners.find((winner) => winner.playerId === player.id)?.amount ?? 0}
                 isThinking={isActive && !player.isHuman}
                 reverse={pos.reverse}
                 betBelow={pos.betBelow}

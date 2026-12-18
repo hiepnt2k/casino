@@ -56,6 +56,8 @@ export interface GameState {
   lastAction: string;
   isHandOver: boolean;
   waitingForHuman: boolean;
+  /** Board is running out one street at a time after an all-in. */
+  runout: boolean;
   /** Actions this hand, including earlier streets. Blinds are not listed. */
   history: TableAction[];
 }
