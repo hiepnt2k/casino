@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { formatMoney } from '@/lib/poker/format';
 import type { GameState } from '@/lib/poker/types';
 import { getCallAmount, getMinRaiseTotal, humanCanCheck } from '@/lib/poker/gameEngine';
 
@@ -112,7 +113,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal }:
         ? 'Check'
         : callAmt >= me.chips
           ? 'All-in'
-          : `Call ${callAmt.toLocaleString()}`
+          : `Call ${formatMoney(callAmt)}`
       : 'Waiting';
 
   return (
@@ -185,9 +186,9 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal }:
           <div className="flex flex-col gap-2 border-t border-white/10 px-3 pt-2 pb-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {[
-                ['Stack', me.chips.toLocaleString()],
-                ['Call', state.isHandOver ? '—' : heroToCall.toLocaleString()],
-                ['Pot', state.pot.toLocaleString()],
+                ['Stack', formatMoney(me.chips)],
+                ['Call', state.isHandOver ? '—' : formatMoney(heroToCall)],
+                ['Pot', formatMoney(state.pot)],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -231,7 +232,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal }:
                       className={`${button} bg-[linear-gradient(180deg,#3c516e,#24344c)] text-[#f4f7fb]`}
                       onClick={onCall}
                     >
-                      {callAmt >= me.chips ? `All-in ${me.chips.toLocaleString()}` : `Call ${callAmt.toLocaleString()}`}
+                      {callAmt >= me.chips ? `All-in ${formatMoney(me.chips)}` : `Call ${formatMoney(callAmt)}`}
                     </button>
                   )}
                   {canRaise && (
@@ -239,7 +240,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal }:
                       className={`${button} bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408] shadow-[0_6px_16px_rgba(201,162,39,0.25)]`}
                       onClick={() => onRaise(sized)}
                     >
-                      {state.currentBet === 0 ? 'Bet' : 'Raise'} {sized.toLocaleString()}
+                      {state.currentBet === 0 ? 'Bet' : 'Raise'} {formatMoney(sized)}
                     </button>
                   )}
                 </div>
@@ -254,7 +255,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal }:
                           <button
                             key={preset.label}
                             type="button"
-                            title={`To ${(me.betThisStreet + amount).toLocaleString()}`}
+                            title={`To ${formatMoney(me.betThisStreet + amount)}`}
                             className={`cursor-pointer rounded-full border px-2.5 py-1 text-[0.75rem] font-bold ${active ? 'border-[#e4c36a] bg-[#e4c36a]/15 text-[#f0d78c]' : 'border-[#e4c36a]/30 bg-transparent text-[#e7dcc8] hover:border-[#e4c36a] hover:text-[#f0d78c]'}`}
                             onClick={() => setRaiseAmt(amount)}
                           >
@@ -273,7 +274,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal }:
                         value={sized}
                         onChange={(e) => setRaiseAmt(Number(e.target.value))}
                       />
-                      <span>{sized.toLocaleString()}</span>
+                      <span>{formatMoney(sized)}</span>
                     </label>
                   </div>
                 )}

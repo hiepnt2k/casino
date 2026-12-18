@@ -49,6 +49,8 @@ export interface GameState {
   minRaise: number;
   smallBlind: number;
   bigBlind: number;
+  /** Index into the high-roller blind ladder. Rises once per player who busts. */
+  blindLevel: number;
   handNumber: number;
   winners: { playerId: number; amount: number; handName?: string; cards?: Card[] }[];
   lastAction: string;

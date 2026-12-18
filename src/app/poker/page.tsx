@@ -3,7 +3,7 @@ import { GameTable } from '@/components/poker/GameTable';
 
 export const metadata: Metadata = {
   title: "Poker Arena — Texas Hold'em",
-  description: 'No-Limit Hold’em against eight AI bots.',
+  description: 'High Roller No-Limit Hold’em. $10,000 buy-in against eight AI bots.',
 };
 
 export default function PokerPage() {

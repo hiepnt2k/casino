@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameState, Street } from '@/lib/poker/types';
 import { applyAction, createInitialState, seatRole, startNewHand } from '@/lib/poker/gameEngine';
 import { decideBotAction } from '@/lib/poker/ai';
+import { formatMoney } from '@/lib/poker/format';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
@@ -93,7 +94,7 @@ export function GameTable() {
           <div>
             <h1 className="font-display text-[1.55rem] leading-none font-bold tracking-wide">Poker Arena</h1>
             <p className="mt-0.5 text-[0.72rem] tracking-[0.06em] text-[#a89b86] uppercase">
-              No-Limit Hold&apos;em · 9-max
+              High Roller · $10,000 buy-in
             </p>
           </div>
         </div>
@@ -123,7 +124,7 @@ export function GameTable() {
           <span>
             Blinds{' '}
             <strong className="ml-1 text-[#f6f1e7] tabular-nums">
-              {state.smallBlind}/{state.bigBlind}
+              {formatMoney(state.smallBlind)}/{formatMoney(state.bigBlind)}
             </strong>
           </span>
         </div>
@@ -155,7 +156,7 @@ export function GameTable() {
               <div>
                 <span className="block text-[0.62rem] tracking-[0.12em] text-[#d7ccb8] uppercase">Pot</span>
                 <strong className="block text-[1.15rem] leading-tight text-[#f0d78c] tabular-nums">
-                  {state.pot.toLocaleString()}
+                  {formatMoney(state.pot)}
                 </strong>
               </div>
             </div>

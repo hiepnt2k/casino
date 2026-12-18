@@ -1,11 +1,30 @@
 import type { ActionResult, Card, GameState, Player, Street, TableAction } from './types';
 import { BOT_NAMES } from './types';
 import { createDeck } from './deck';
+import { formatMoney } from './format';
 import { evaluateHand } from './handEvaluator';
 
-const STARTING_CHIPS = 5000;
-const SMALL_BLIND = 25;
-const BIG_BLIND = 50;
+const STARTING_CHIPS = 10_000;
+const SMALL_BLIND = 50;
+const BIG_BLIND = 100;
+
+/** One step up each time a player busts. */
+const BLIND_LEVELS: ReadonlyArray<readonly [number, number]> = [
+  [50, 100],
+  [75, 150],
+  [100, 200],
+  [150, 300],
+  [200, 400],
+  [300, 600],
+  [400, 800],
+  [600, 1200],
+  [800, 1600],
+  [1000, 2000],
+  [1500, 3000],
+  [2000, 4000],
+  [3000, 6000],
+  [5000, 10000],
+];
 
 function nextOccupied(players: Player[], from: number, pred?: (p: Player) => boolean): number {
   const n = players.length;
@@ -81,9 +100,10 @@ export function createInitialState(): GameState {
     minRaise: BIG_BLIND,
     smallBlind: SMALL_BLIND,
     bigBlind: BIG_BLIND,
+    blindLevel: 0,
     handNumber: 0,
     winners: [],
-    lastAction: 'Welcome to Texas Hold\'em. Press Deal to start.',
+    lastAction: 'High Roller table. $10,000 buy-in. Press Deal to start.',
     isHandOver: true,
     waitingForHuman: false,
     history: [],
@@ -230,7 +250,7 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
         // Illegal — treat as call
         const call = currentBet - me.betThisStreet;
         putChips(call);
-        lastAction = `${me.name} calls ${call}.`;
+        lastAction = `${me.name} calls ${formatMoney(call)}.`;
       } else {
         lastAction = `${me.name} checks.`;
       }
@@ -239,8 +259,8 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
       const call = currentBet - me.betThisStreet;
       const paid = putChips(call);
       lastAction = me.isAllIn
-        ? `${me.name} calls all-in (${paid}).`
-        : `${me.name} calls ${paid}.`;
+        ? `${me.name} calls all-in (${formatMoney(paid)}).`
+        : `${me.name} calls ${formatMoney(paid)}.`;
       break;
     }
     case 'bet':
@@ -270,10 +290,10 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
         }
         // Short all-in raises the call amount but does not reopen
         lastAction = me.isAllIn
-          ? `${me.name} shoves all-in (${me.betThisStreet})!`
-          : `${me.name} raises to ${me.betThisStreet}.`;
+          ? `${me.name} shoves all-in (${formatMoney(me.betThisStreet)})!`
+          : `${me.name} raises to ${formatMoney(me.betThisStreet)}.`;
       } else {
-        lastAction = `${me.name} calls ${me.betThisStreet - prevBet}.`;
+        lastAction = `${me.name} calls ${formatMoney(me.betThisStreet - prevBet)}.`;
       }
       break;
     }
@@ -436,6 +456,35 @@ function streetLabel(s: Street): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+function raiseBlindsForBusts(state: GameState): GameState {
+  const busted = state.players.filter((p) => p.chips <= 0 && p.totalBet > 0);
+  if (busted.length === 0) return state;
+
+  const from = state.blindLevel ?? 0;
+  const blindLevel = Math.min(from + busted.length, BLIND_LEVELS.length - 1);
+  const [smallBlind, bigBlind] = BLIND_LEVELS[blindLevel];
+  const names = busted.map((p) => p.name);
+  const who =
+    names.length === 1
+      ? names[0] === 'You'
+        ? 'You are out'
+        : `${names[0]} is out`
+      : `${names.length === 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`} are out`;
+  const climbed =
+    blindLevel > from
+      ? ` Blinds up to ${formatMoney(smallBlind)}/${formatMoney(bigBlind)}.`
+      : '';
+
+  return {
+    ...state,
+    blindLevel,
+    smallBlind,
+    bigBlind,
+    minRaise: bigBlind,
+    lastAction: `${state.lastAction} ${who}.${climbed}`,
+  };
+}
+
 function awardPotToLastPlayer(state: GameState): GameState {
   const winner = state.players.find((p) => !p.isFolded);
   if (!winner) return { ...state, isHandOver: true };
@@ -444,16 +493,16 @@ function awardPotToLastPlayer(state: GameState): GameState {
     p.id === winner.id ? { ...p, chips: p.chips + state.pot } : p,
   );
 
-  return {
+  return raiseBlindsForBusts({
     ...state,
     players,
     pot: 0,
     winners: [{ playerId: winner.id, amount: state.pot }],
-    lastAction: `${winner.name} wins ${state.pot} (everyone folded).`,
+    lastAction: `${winner.name} wins ${formatMoney(state.pot)} (everyone folded).`,
     isHandOver: true,
     waitingForHuman: false,
     street: 'showdown',
-  };
+  });
 }
 
 function showdown(state: GameState): GameState {
@@ -523,13 +572,13 @@ function showdown(state: GameState): GameState {
   const winnerText = winners
     .map((w) => {
       const name = players.find((p) => p.id === w.playerId)?.name;
-      return `${name} wins ${w.amount}${w.handName ? ` with ${w.handName}` : ''}`;
+      return `${name} wins ${formatMoney(w.amount)}${w.handName ? ` with ${w.handName}` : ''}`;
     })
     .join('; ');
 
   remainingPotDesc = winnerText;
 
-  return {
+  return raiseBlindsForBusts({
     ...state,
     players,
     pot: 0,
@@ -538,7 +587,7 @@ function showdown(state: GameState): GameState {
     isHandOver: true,
     waitingForHuman: false,
     street: 'showdown',
-  };
+  });
 }
 
 export function getCallAmount(state: GameState): number {

@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/poker/format';
 import type { Player } from '@/lib/poker/types';
 import { CardView } from './CardView';
 
@@ -117,7 +118,7 @@ export function PlayerSeat({
               )}
             </div>
             <div className="mt-0.5 text-[0.72rem] font-semibold text-[#e4c36a] tabular-nums">
-              {player.chips.toLocaleString()}
+              {formatMoney(player.chips)}
             </div>
           </div>
         </div>
@@ -163,7 +164,7 @@ export function PlayerSeat({
               aria-hidden
               className="size-3.5 rounded-full border-[1.5px] border-[#f4f1ea] bg-[radial-gradient(circle_at_50%_50%,transparent_0_3px,#1a1408_3.5px_4.5px,transparent_5px),repeating-conic-gradient(#f4f1ea_0_18deg,#c81e3a_0_36deg)]"
             />
-            {player.betThisStreet.toLocaleString()}
+            {formatMoney(player.betThisStreet)}
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/poker/format';
 import type { GameState, Player } from '@/lib/poker/types';
 import { CardView } from './CardView';
 
@@ -41,7 +42,7 @@ export function WinPopup({ winners, players }: Props) {
           )}
           <p className="mt-2 flex items-baseline justify-center gap-2 text-[0.92rem] font-bold text-[#f7f2e8]">
             <span>{row.name}</span>
-            <strong className="text-[#86efac] tabular-nums">+{row.amount.toLocaleString()}</strong>
+            <strong className="text-[#86efac] tabular-nums">+{formatMoney(row.amount)}</strong>
           </p>
         </div>
       ))}
