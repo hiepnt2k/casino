@@ -1,4 +1,4 @@
-import type { ActionResult, Card, GameState, Player, Street } from './types';
+import type { ActionResult, Card, GameState, Player, Street, TableAction } from './types';
 import { BOT_NAMES } from './types';
 import { createDeck } from './deck';
 import { evaluateHand } from './handEvaluator';
@@ -86,6 +86,7 @@ export function createInitialState(): GameState {
     lastAction: 'Welcome to Texas Hold\'em. Press Deal to start.',
     isHandOver: true,
     waitingForHuman: false,
+    history: [],
   };
 }
 
@@ -179,6 +180,7 @@ export function startNewHand(prev: GameState): GameState {
     lastAction: `Hand #${prev.handNumber + 1} — blinds posted.`,
     isHandOver: false,
     waitingForHuman: false,
+    history: [],
   };
 
   // If everyone all-in after blinds somehow
@@ -280,6 +282,17 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
   me.hasActed = true;
   players[idx] = me;
 
+  const beforeBet = state.players[idx].betThisStreet;
+  const kind: TableAction['kind'] = me.isFolded
+    ? 'fold'
+    : me.betThisStreet > state.currentBet
+      ? state.currentBet === 0
+        ? 'bet'
+        : 'raise'
+      : me.betThisStreet > beforeBet
+        ? 'call'
+        : 'check';
+
   let next: GameState = {
     ...state,
     players,
@@ -288,6 +301,10 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
     minRaise,
     lastAction,
     waitingForHuman: false,
+    history: [
+      ...(state.history ?? []),
+      { playerId: me.id, street: state.street, kind, to: me.betThisStreet },
+    ],
   };
 
   if (onlyOneLeft(players)) {
@@ -537,4 +554,31 @@ export function getMinRaiseTotal(state: GameState): number {
 export function humanCanCheck(state: GameState): boolean {
   const me = state.players[state.currentPlayerIndex];
   return me.isHuman && state.currentBet === me.betThisStreet;
+}
+
+const ROLES_BY_COUNT: Record<number, string[]> = {
+  2: ['BTN', 'BB'],
+  3: ['BTN', 'SB', 'BB'],
+  4: ['BTN', 'SB', 'BB', 'UTG'],
+  5: ['BTN', 'SB', 'BB', 'UTG', 'CO'],
+  6: ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'],
+  7: ['BTN', 'SB', 'BB', 'UTG', 'MP', 'HJ', 'CO'],
+  8: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO'],
+  9: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO'],
+};
+
+/** Seat label for this hand. Index 0 in the list is the button. */
+export function seatRole(state: GameState, index: number): string | null {
+  if (state.handNumber === 0) return null;
+  const dealt: number[] = [];
+  state.players.forEach((player, seat) => {
+    if (player.holeCards.length > 0) dealt.push(seat);
+  });
+  if (!dealt.includes(index)) return null;
+
+  const dealer = dealt.includes(state.dealerIndex) ? state.dealerIndex : dealt[0];
+  const start = dealt.indexOf(dealer);
+  const order = dealt.slice(start).concat(dealt.slice(0, start));
+  const names = ROLES_BY_COUNT[order.length] ?? ['BTN', 'SB', 'BB'];
+  return names[order.indexOf(index)] ?? null;
 }

@@ -11,7 +11,7 @@ const games = [
     href: '/poker',
     mark: '♠',
     name: 'Texas Hold’em',
-    detail: 'No-Limit · 6-max · you vs 5 AI bots',
+    detail: 'No-Limit · 9-max · you vs 8 AI bots',
   },
   {
     href: '/blackjack',

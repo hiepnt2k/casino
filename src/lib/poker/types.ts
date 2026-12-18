@@ -28,6 +28,14 @@ export interface ActionResult {
   amount?: number;
 }
 
+export interface TableAction {
+  playerId: number;
+  street: Street;
+  kind: 'fold' | 'check' | 'call' | 'bet' | 'raise';
+  /** This player's bet on the street after the action. */
+  to: number;
+}
+
 export interface GameState {
   players: Player[];
   communityCards: Card[];
@@ -46,6 +54,8 @@ export interface GameState {
   lastAction: string;
   isHandOver: boolean;
   waitingForHuman: boolean;
+  /** Actions this hand, including earlier streets. Blinds are not listed. */
+  history: TableAction[];
 }
 
 export const RANK_VALUES: Record<Rank, number> = {
@@ -60,4 +70,13 @@ export const SUIT_SYMBOLS: Record<Suit, string> = {
   spades: '♠',
 };
 
-export const BOT_NAMES = ['AceBot', 'BluffKing', 'IceQueen', 'SharkAI', 'ProMax'];
+export const BOT_NAMES = [
+  'AceBot',
+  'BluffKing',
+  'IceQueen',
+  'SharkAI',
+  'ProMax',
+  'NitFox',
+  'LagWolf',
+  'RiverRat',
+];

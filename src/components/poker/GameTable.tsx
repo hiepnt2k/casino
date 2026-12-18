@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { GameState, Street } from '@/lib/poker/types';
-import { applyAction, createInitialState, startNewHand } from '@/lib/poker/gameEngine';
+import { applyAction, createInitialState, seatRole, startNewHand } from '@/lib/poker/gameEngine';
 import { decideBotAction } from '@/lib/poker/ai';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
@@ -11,12 +11,15 @@ import { ActionPanel } from './ActionPanel';
 import { WinPopup } from './WinPopup';
 
 const SEAT_LAYOUT = [
-  { className: 'absolute bottom-0 left-1/2 z-[2] -translate-x-1/2', reverse: false },
-  { className: 'absolute top-[70%] left-0 z-[2] -translate-y-1/2', reverse: false },
-  { className: 'absolute top-[32%] left-0 z-[2] -translate-y-1/2', reverse: false },
-  { className: 'absolute top-0 left-1/2 z-[2] -translate-x-1/2', reverse: false },
-  { className: 'absolute top-[32%] right-0 z-[2] -translate-y-1/2', reverse: true },
-  { className: 'absolute top-[70%] right-0 z-[2] -translate-y-1/2', reverse: true },
+  { className: 'absolute bottom-2 left-1/2 z-[2] -translate-x-1/2', reverse: false, betBelow: false },
+  { className: 'absolute bottom-[15%] left-2 z-[2]', reverse: true, betBelow: false },
+  { className: 'absolute top-1/2 left-2 z-[2] -translate-y-1/2', reverse: true, betBelow: false },
+  { className: 'absolute top-[18%] left-2 z-[2]', reverse: true, betBelow: true },
+  { className: 'absolute top-2 left-[20%] z-[2]', reverse: true, betBelow: true },
+  { className: 'absolute top-2 right-[20%] z-[2]', reverse: false, betBelow: true },
+  { className: 'absolute top-[18%] right-2 z-[2]', reverse: false, betBelow: true },
+  { className: 'absolute top-1/2 right-2 z-[2] -translate-y-1/2', reverse: false, betBelow: false },
+  { className: 'absolute right-2 bottom-[20%] z-[2]', reverse: false, betBelow: false },
 ];
 
 const STREET_STEPS: { id: Street; label: string }[] = [
@@ -77,7 +80,7 @@ export function GameTable() {
   const rank = state.handNumber === 0 ? -1 : streetRank(state.street);
 
   return (
-    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_70%_45%_at_50%_42%,rgba(36,92,58,0.28),transparent_70%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.45),transparent_50%),#090b10] text-[#f6f1e7]">
+    <div className="relative flex h-dvh max-h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_70%_45%_at_50%_42%,rgba(36,92,58,0.28),transparent_70%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.45),transparent_50%),#090b10] text-[#f6f1e7]">
       <header className="mx-auto mt-2 grid w-[min(1080px,calc(100%-24px))] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl border border-[rgba(255,244,214,0.08)] bg-[rgba(16,18,24,0.72)] px-3 py-2 backdrop-blur-md max-[760px]:grid-cols-1 max-[760px]:justify-items-center">
         <div className="flex items-center gap-2.5">
           <Link
@@ -90,7 +93,7 @@ export function GameTable() {
           <div>
             <h1 className="font-display text-[1.55rem] leading-none font-bold tracking-wide">Poker Arena</h1>
             <p className="mt-0.5 text-[0.72rem] tracking-[0.06em] text-[#a89b86] uppercase">
-              No-Limit Hold&apos;em · 6-max
+              No-Limit Hold&apos;em · 9-max
             </p>
           </div>
         </div>
@@ -156,23 +159,30 @@ export function GameTable() {
                 </strong>
               </div>
             </div>
+            {state.handNumber > 0 && (
+              <p className="m-0 line-clamp-2 max-w-[280px] text-center text-[0.72rem] leading-snug text-[#d7ccb8]">
+                {state.lastAction}
+              </p>
+            )}
           </div>
         </div>
 
         {state.players.map((player, i) => {
           const pos = SEAT_LAYOUT[i];
+          if (!pos) return null;
           const showCards = player.isHuman || (showdown && !player.isFolded && state.handNumber > 0);
           const isActive = !state.isHandOver && state.currentPlayerIndex === i;
           return (
             <div key={player.id} className={pos.className}>
               <PlayerSeat
                 player={player}
-                isDealer={state.handNumber > 0 && i === state.dealerIndex}
+                role={seatRole(state, i)}
                 isActive={isActive}
                 showCards={showCards}
                 isWinner={winnerIds.has(player.id) && state.isHandOver}
                 isThinking={isActive && !player.isHuman}
                 reverse={pos.reverse}
+                betBelow={pos.betBelow}
               />
             </div>
           );
