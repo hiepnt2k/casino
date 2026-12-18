@@ -11,7 +11,7 @@ const games = [
     href: '/poker',
     mark: '♠',
     name: 'Texas Hold’em',
-    detail: 'High Roller · $10,000 buy-in · 9-max',
+    detail: 'High Roller · $10,000 · Nit game · 9-max',
   },
   {
     href: '/blackjack',

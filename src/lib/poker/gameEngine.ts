@@ -72,6 +72,8 @@ export function createInitialState(): GameState {
       betThisStreet: 0,
       totalBet: 0,
       hasActed: false,
+      handsIdle: 0,
+      enteredPot: false,
     },
     ...BOT_NAMES.map((name, i) => ({
       id: i + 1,
@@ -84,6 +86,8 @@ export function createInitialState(): GameState {
       betThisStreet: 0,
       totalBet: 0,
       hasActed: false,
+      handsIdle: 0,
+      enteredPot: false,
     })),
   ];
 
@@ -103,11 +107,12 @@ export function createInitialState(): GameState {
     blindLevel: 0,
     handNumber: 0,
     winners: [],
-    lastAction: 'High Roller table. $10,000 buy-in. Press Deal to start.',
+    lastAction: 'High Roller table. $10,000 buy-in. Nit game: the tightest player pays one big blind to each opponent when they finally play. Press Deal to start.',
     isHandOver: true,
     waitingForHuman: false,
     runout: false,
     history: [],
+    nitId: null,
   };
 }
 
@@ -120,6 +125,7 @@ function resetPlayerForHand(p: Player): Player {
     betThisStreet: 0,
     totalBet: 0,
     hasActed: false,
+    enteredPot: false,
   };
 }
 
@@ -232,7 +238,30 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
   let minRaise = state.minRaise;
   let lastAction = '';
 
+  let nitNote = '';
+  const catchNit = () => {
+    if (me.enteredPot) return;
+    me.enteredPot = true;
+    if (state.nitId !== me.id) return;
+    const seated = players.filter((p) => p.id !== me.id && (p.chips > 0 || p.holeCards.length > 0));
+    const each = state.bigBlind;
+    const paid = Math.min(me.chips, each * seated.length);
+    me.chips -= paid;
+    let share = seated.length > 0 ? Math.floor(paid / seated.length) : 0;
+    let remainder = paid - share * seated.length;
+    for (const other of seated) {
+      const bonus = remainder > 0 ? 1 : 0;
+      remainder -= bonus;
+      const at = players.findIndex((p) => p.id === other.id);
+      players[at] = { ...players[at], chips: players[at].chips + share + bonus };
+    }
+    if (paid > 0) {
+      nitNote = ` Nit game: ${me.name} pays ${formatMoney(paid)} (${formatMoney(each)} each).`;
+    }
+  };
+
   const putChips = (amount: number) => {
+    if (amount > 0) catchNit();
     const pay = Math.min(amount, me.chips);
     me.chips -= pay;
     me.betThisStreet += pay;
@@ -303,6 +332,7 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
 
   me.hasActed = true;
   players[idx] = me;
+  if (nitNote) lastAction += nitNote;
 
   const beforeBet = state.players[idx].betThisStreet;
   const kind: TableAction['kind'] = me.isFolded
@@ -466,6 +496,23 @@ function raiseBlindsForBusts(state: GameState): GameState {
   };
 }
 
+function settleNit(state: GameState): GameState {
+  const players = state.players.map((p) => {
+    const inHand = p.holeCards.length > 0 || p.totalBet > 0;
+    if (!inHand) return p;
+    const idle = p.handsIdle ?? 0;
+    return { ...p, handsIdle: p.enteredPot ? 0 : idle + 1 };
+  });
+  const live = players.filter((p) => p.chips > 0);
+  const longest = live.reduce((max, p) => Math.max(max, p.handsIdle ?? 0), 0);
+  let nitId: number | null = null;
+  if (longest > 0) {
+    const tied = live.filter((p) => (p.handsIdle ?? 0) === longest);
+    nitId = (tied.find((p) => p.id === state.nitId) ?? tied[0]).id;
+  }
+  return { ...state, players, nitId };
+}
+
 function awardPotToLastPlayer(state: GameState): GameState {
   const winner = state.players.find((p) => !p.isFolded);
   if (!winner) return { ...state, isHandOver: true };
@@ -474,7 +521,7 @@ function awardPotToLastPlayer(state: GameState): GameState {
     p.id === winner.id ? { ...p, chips: p.chips + state.pot } : p,
   );
 
-  return raiseBlindsForBusts({
+  return settleNit(raiseBlindsForBusts({
     ...state,
     players,
     pot: 0,
@@ -484,7 +531,7 @@ function awardPotToLastPlayer(state: GameState): GameState {
     waitingForHuman: false,
     runout: false,
     street: 'showdown',
-  });
+  }));
 }
 
 function showdown(state: GameState): GameState {
@@ -560,7 +607,7 @@ function showdown(state: GameState): GameState {
 
   remainingPotDesc = winnerText;
 
-  return raiseBlindsForBusts({
+  return settleNit(raiseBlindsForBusts({
     ...state,
     players,
     pot: 0,
@@ -570,7 +617,7 @@ function showdown(state: GameState): GameState {
     waitingForHuman: false,
     runout: false,
     street: 'showdown',
-  });
+  }));
 }
 
 export function getCallAmount(state: GameState): number {

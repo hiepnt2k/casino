@@ -21,6 +21,10 @@ export interface Player {
   betThisStreet: number;
   totalBet: number;
   hasActed: boolean;
+  /** Hands in a row with no voluntary money in the pot. Blinds do not count. */
+  handsIdle: number;
+  /** Put chips in this hand beyond the forced blinds. */
+  enteredPot: boolean;
 }
 
 export interface ActionResult {
@@ -60,6 +64,8 @@ export interface GameState {
   runout: boolean;
   /** Actions this hand, including earlier streets. Blinds are not listed. */
   history: TableAction[];
+  /** Player who has gone longest without voluntarily entering a pot. */
+  nitId: number | null;
 }
 
 export const RANK_VALUES: Record<Rank, number> = {

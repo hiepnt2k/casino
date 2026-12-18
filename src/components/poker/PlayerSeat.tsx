@@ -23,6 +23,7 @@ interface Props {
   isWinner: boolean;
   winAmount?: number;
   isThinking: boolean;
+  isNit?: boolean;
   reverse?: boolean;
   betBelow?: boolean;
 }
@@ -35,6 +36,7 @@ export function PlayerSeat({
   isWinner,
   winAmount = 0,
   isThinking,
+  isNit = false,
   reverse = false,
   betBelow = false,
 }: Props) {
@@ -115,6 +117,14 @@ export function PlayerSeat({
                   className="grid h-[15px] min-w-[28px] shrink-0 place-items-center rounded-full border border-[#3a3226] bg-[radial-gradient(circle_at_32%_28%,#fffef8,#d9d0c0)] px-1 text-[0.48rem] font-black tracking-[0.06em] text-[#1c160f] shadow-[inset_0_1px_0_#fff,0_1px_0_#8a8072]"
                 >
                   BTN
+                </span>
+              )}
+              {isNit && (
+                <span
+                  title="Nit. The next time this player voluntarily puts chips in, they pay one big blind to every other player."
+                  className="shrink-0 rounded-full bg-[#44403c] px-1 py-px text-[0.48rem] font-black tracking-[0.08em] text-[#f5f5f4]"
+                >
+                  NIT
                 </span>
               )}
               {role && role !== 'BTN' && (

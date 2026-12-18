@@ -107,7 +107,7 @@ export function GameTable() {
           <div>
             <h1 className="font-display text-[1.55rem] leading-none font-bold tracking-wide">Poker Arena</h1>
             <p className="mt-0.5 text-[0.72rem] tracking-[0.06em] text-[#a89b86] uppercase">
-              High Roller · $10,000 buy-in
+              High Roller · Nit game
             </p>
           </div>
         </div>
@@ -138,6 +138,12 @@ export function GameTable() {
             Blinds{' '}
             <strong className="ml-1 text-[#f6f1e7] tabular-nums">
               {formatMoney(state.smallBlind)}/{formatMoney(state.bigBlind)}
+            </strong>
+          </span>
+          <span>
+            Nit{' '}
+            <strong className="ml-1 text-[#f6f1e7]">
+              {state.players.find((player) => player.id === state.nitId)?.name ?? '—'}
             </strong>
           </span>
         </div>
@@ -197,6 +203,7 @@ export function GameTable() {
                 isWinner={winnerIds.has(player.id) && state.isHandOver}
                 winAmount={state.winners.find((winner) => winner.playerId === player.id)?.amount ?? 0}
                 isThinking={isActive && !player.isHuman}
+                isNit={state.nitId === player.id}
                 reverse={pos.reverse}
                 betBelow={pos.betBelow}
               />
