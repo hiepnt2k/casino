@@ -1,18 +1,7 @@
 import { formatMoney } from '@/lib/poker/format';
 import type { Player } from '@/lib/poker/types';
+import { BotAvatar } from './BotAvatar';
 import { CardView } from './CardView';
-
-const AVATAR_COLORS = [
-  '#c9a227',
-  '#3b82f6',
-  '#ef4444',
-  '#a855f7',
-  '#14b8a6',
-  '#f97316',
-  '#22c55e',
-  '#e879f9',
-  '#38bdf8',
-];
 
 const ROLE_TITLES: Record<string, string> = {
   BTN: 'Button',
@@ -112,10 +101,9 @@ export function PlayerSeat({
               </svg>
             )}
             <span
-              className={`grid size-7 shrink-0 place-items-center rounded-full text-[0.78rem] font-extrabold text-[#140e05] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${isWinner ? 'ring-2 ring-[#f0d78c] ring-offset-1 ring-offset-[#1a1408]' : ''}`}
-              style={{ background: AVATAR_COLORS[player.id % AVATAR_COLORS.length] }}
+              className={`grid size-8 shrink-0 place-items-center overflow-hidden rounded-full text-[0.78rem] font-extrabold text-[#140e05] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${isWinner ? 'ring-2 ring-[#f0d78c] ring-offset-1 ring-offset-[#1a1408]' : ''} ${player.isHuman ? 'bg-[#c9a227]' : ''}`}
             >
-              {initial}
+              {player.isHuman ? initial : <BotAvatar name={player.name} />}
             </span>
           </span>
           <div className="min-w-0 text-left">
