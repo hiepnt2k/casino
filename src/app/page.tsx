@@ -17,7 +17,7 @@ const games = [
     href: '/blackjack',
     mark: '21',
     name: 'Blackjack',
-    detail: 'You vs the dealer · hit, stand, double',
+    detail: 'You vs the dealer · split, double, insurance',
   },
 ];
 

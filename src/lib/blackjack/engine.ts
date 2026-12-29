@@ -2,140 +2,177 @@ import type { Card } from '@/lib/poker/types';
 import { createDeck, shuffle } from '@/lib/poker/deck';
 
 export const STARTING_BANKROLL = 1000;
+export const MIN_BET = 5;
+const DECKS = 6;
+const MAX_HANDS = 4;
 
-export type BjPhase = 'betting' | 'player' | 'dealer' | 'settled';
-export type BjOutcome = 'blackjack' | 'win' | 'lose' | 'push' | 'bust' | null;
+export type BjPhase = 'betting' | 'insurance' | 'player' | 'dealer' | 'settled';
+export type BjOutcome = 'blackjack' | 'win' | 'lose' | 'push' | 'bust' | 'surrender';
+export type BjAction = 'hit' | 'stand' | 'double' | 'split' | 'surrender';
+
+export interface BjHand {
+  cards: Card[];
+  bet: number;
+  /** No more decisions on this hand. */
+  done: boolean;
+  /** Made by splitting, so 21 on two cards is not a blackjack. */
+  split: boolean;
+  doubled: boolean;
+  surrendered: boolean;
+  outcome: BjOutcome | null;
+  /** Chips returned at settlement, including the stake. */
+  returned: number;
+}
 
 export interface BjState {
   shoe: Card[];
-  player: Card[];
+  hands: BjHand[];
+  /** Hand being played. */
+  active: number;
   dealer: Card[];
+  dealerHoleHidden: boolean;
   bankroll: number;
-  bet: number;
+  /** Side bet that the dealer has blackjack. Pays 2 to 1. */
+  insurance: number;
   phase: BjPhase;
   message: string;
-  outcome: BjOutcome;
-  /** Net chips added when the hand settles. Zero while the hand is in progress. */
-  payout: number;
-  dealerHoleHidden: boolean;
+  /** Chips won or lost across all hands and insurance. Zero until settled. */
+  net: number;
+  round: number;
 }
 
 export function createBjState(): BjState {
   return {
     shoe: freshShoe(),
-    player: [],
+    hands: [],
+    active: 0,
     dealer: [],
-    bankroll: STARTING_BANKROLL,
-    bet: 0,
-    phase: 'betting',
-    message: 'Place a bet to deal.',
-    outcome: null,
-    payout: 0,
     dealerHoleHidden: false,
+    bankroll: STARTING_BANKROLL,
+    insurance: 0,
+    phase: 'betting',
+    message: 'Place your bet.',
+    net: 0,
+    round: 0,
   };
 }
 
-export function handTotal(cards: Card[]): number {
-  let total = 0;
-  let aces = 0;
-  for (const card of cards) {
-    if (card.rank === 'A') {
-      aces += 1;
-      total += 11;
-    } else if (card.rank === 'T' || card.rank === 'J' || card.rank === 'Q' || card.rank === 'K') {
-      total += 10;
-    } else {
-      total += Number(card.rank);
-    }
-  }
+function cardValue(card: Card): number {
+  if (card.rank === 'A') return 11;
+  return 'TJQK'.includes(card.rank) ? 10 : Number(card.rank);
+}
+
+/** Best total, and whether an ace in it still counts as 11. */
+export function handValue(cards: Card[]): { total: number; soft: boolean } {
+  let total = cards.reduce((sum, card) => sum + cardValue(card), 0);
+  let aces = cards.filter((card) => card.rank === 'A').length;
   while (total > 21 && aces > 0) {
     total -= 10;
     aces -= 1;
   }
-  return total;
+  return { total, soft: aces > 0 };
 }
 
-export function isBlackjack(cards: Card[]): boolean {
-  return cards.length === 2 && handTotal(cards) === 21;
+function isTwentyOne(cards: Card[]): boolean {
+  return cards.length === 2 && handValue(cards).total === 21;
+}
+
+export function isBlackjack(hand: BjHand): boolean {
+  return !hand.split && isTwentyOne(hand.cards);
+}
+
+/** Actions the rules and the bankroll allow right now. */
+export function availableActions(state: BjState): BjAction[] {
+  const hand = state.hands[state.active];
+  if (state.phase !== 'player' || !hand || hand.done) return [];
+  const actions: BjAction[] = ['hit', 'stand'];
+  if (hand.cards.length !== 2) return actions;
+
+  const affordable = state.bankroll >= hand.bet;
+  if (affordable) actions.push('double');
+  const pair = cardValue(hand.cards[0]) === cardValue(hand.cards[1]);
+  if (affordable && pair && state.hands.length < MAX_HANDS) actions.push('split');
+  if (!hand.split) actions.push('surrender');
+  return actions;
 }
 
 export function dealHand(state: BjState, bet: number): BjState {
   if (state.phase !== 'betting') return state;
-  const wager = Math.floor(bet);
-  if (wager <= 0 || wager > state.bankroll) return state;
+  if (!Number.isInteger(bet) || bet < MIN_BET || bet > state.bankroll) return state;
 
-  let shoe = state.shoe.length < 52 ? freshShoe() : [...state.shoe];
-  const draw = () => {
-    const card = shoe[0];
-    shoe = shoe.slice(1);
-    return card;
-  };
-
-  const player = [draw(), draw()];
-  const dealer = [draw(), draw()];
+  const shoe = state.shoe.length < 52 ? freshShoe() : state.shoe;
+  const [first, up, second, hole] = shoe;
   const next: BjState = {
     ...state,
-    shoe,
-    player,
-    dealer,
-    bankroll: state.bankroll - wager,
-    bet: wager,
-    outcome: null,
-    payout: 0,
+    shoe: shoe.slice(4),
+    hands: [newHand([first, second], bet, false)],
+    active: 0,
+    dealer: [up, hole],
     dealerHoleHidden: true,
-    phase: 'player',
-    message: 'Hit, stand, or double.',
+    bankroll: state.bankroll - bet,
+    insurance: 0,
+    net: 0,
+    round: state.round + 1,
   };
 
-  if (isBlackjack(player) || isBlackjack(dealer)) {
-    return settle({ ...next, dealerHoleHidden: false });
+  if (up.rank === 'A' && next.bankroll >= bet / 2) {
+    return { ...next, phase: 'insurance', message: 'Dealer shows an ace. Insurance?' };
   }
-  return next;
+  return peek(next);
 }
 
-export function hit(state: BjState): BjState {
-  if (state.phase !== 'player') return state;
-  const { shoe, card } = drawOne(state.shoe);
-  const player = [...state.player, card];
-  const next = { ...state, shoe, player };
-  if (handTotal(player) > 21) return settle(next);
-  if (handTotal(player) === 21) return { ...next, phase: 'dealer', message: 'Dealer plays.' };
-  return { ...next, message: `You have ${handTotal(player)}.` };
+/** Answer the insurance offer. Insurance costs half the bet. */
+export function decideInsurance(state: BjState, take: boolean): BjState {
+  if (state.phase !== 'insurance') return state;
+  const cost = state.hands[0].bet / 2;
+  if (!take || state.bankroll < cost) return peek(state);
+  return peek({ ...state, insurance: cost, bankroll: state.bankroll - cost });
 }
 
-export function stand(state: BjState): BjState {
-  if (state.phase !== 'player') return state;
-  return { ...state, phase: 'dealer', message: 'Dealer plays.' };
+export function act(state: BjState, action: BjAction): BjState {
+  if (!availableActions(state).includes(action)) return state;
+  const hand = state.hands[state.active];
+
+  switch (action) {
+    case 'stand':
+      return advance(replaceActive(state, { ...hand, done: true }));
+    case 'surrender':
+      return advance(replaceActive(state, { ...hand, done: true, surrendered: true }));
+    case 'hit': {
+      const cards = [...hand.cards, state.shoe[0]];
+      const done = handValue(cards).total >= 21;
+      return advance(replaceActive(takeCards(state, 1), { ...hand, cards, done }));
+    }
+    case 'double': {
+      const cards = [...hand.cards, state.shoe[0]];
+      const paid = { ...takeCards(state, 1), bankroll: state.bankroll - hand.bet };
+      return advance(
+        replaceActive(paid, { ...hand, cards, bet: hand.bet * 2, doubled: true, done: true }),
+      );
+    }
+    case 'split': {
+      // Split aces get one card each and cannot be played further.
+      const aces = hand.cards[0].rank === 'A';
+      const pair = hand.cards.map((card, i) => {
+        const cards = [card, state.shoe[i]];
+        return { ...newHand(cards, hand.bet, true), done: aces || handValue(cards).total === 21 };
+      });
+      const paid = { ...takeCards(state, 2), bankroll: state.bankroll - hand.bet };
+      return advance({ ...paid, hands: paid.hands.toSpliced(state.active, 1, ...pair) });
+    }
+  }
 }
 
-export function doubleDown(state: BjState): BjState {
-  if (state.phase !== 'player' || state.player.length !== 2 || state.bankroll < state.bet) return state;
-  const { shoe, card } = drawOne(state.shoe);
-  const next: BjState = {
-    ...state,
-    shoe,
-    player: [...state.player, card],
-    bankroll: state.bankroll - state.bet,
-    bet: state.bet * 2,
-    phase: 'dealer',
-    message: 'Dealer plays.',
-  };
-  if (handTotal(next.player) > 21) return settle(next);
-  return next;
-}
-
-/** Reveal the hole card, then draw until the dealer stands on 17. */
+/** One visible dealer move: turn the hole card, draw to 17, then settle. */
 export function dealerStep(state: BjState): BjState {
   if (state.phase !== 'dealer') return state;
-  if (state.dealerHoleHidden) {
-    return { ...state, dealerHoleHidden: false, message: 'Dealer plays.' };
-  }
-  if (handTotal(state.dealer) < 17) {
-    const { shoe, card } = drawOne(state.shoe);
-    const dealer = [...state.dealer, card];
-    const next = { ...state, shoe, dealer };
-    if (handTotal(dealer) >= 17) return settle(next);
-    return next;
+  if (state.dealerHoleHidden) return { ...state, dealerHoleHidden: false };
+
+  const contested = state.hands.some(
+    (hand) => !hand.surrendered && !isBlackjack(hand) && handValue(hand.cards).total <= 21,
+  );
+  if (contested && handValue(state.dealer).total < 17) {
+    return { ...takeCards(state, 1), dealer: [...state.dealer, state.shoe[0]] };
   }
   return settle(state);
 }
@@ -144,71 +181,99 @@ export function nextBet(state: BjState): BjState {
   if (state.phase !== 'settled') return state;
   return {
     ...state,
-    player: [],
+    hands: [],
+    active: 0,
     dealer: [],
-    bet: 0,
-    phase: 'betting',
-    outcome: null,
-    payout: 0,
     dealerHoleHidden: false,
-    message: state.bankroll > 0 ? 'Place a bet to deal.' : 'You are out of chips.',
+    insurance: 0,
+    net: 0,
+    phase: 'betting',
+    message: 'Place your bet.',
   };
 }
 
-function settle(state: BjState): BjState {
-  const playerTotal = handTotal(state.player);
-  const dealerTotal = handTotal(state.dealer);
-  const playerBj = isBlackjack(state.player);
-  const dealerBj = isBlackjack(state.dealer);
+function newHand(cards: Card[], bet: number, split: boolean): BjHand {
+  return {
+    cards,
+    bet,
+    split,
+    done: false,
+    doubled: false,
+    surrendered: false,
+    outcome: null,
+    returned: 0,
+  };
+}
 
-  let outcome: BjOutcome;
-  let payout = 0;
-  let message: string;
+function takeCards(state: BjState, count: number): BjState {
+  return { ...state, shoe: state.shoe.slice(count) };
+}
 
-  if (playerTotal > 21) {
-    outcome = 'bust';
-    message = `Bust. Dealer wins ${state.bet}.`;
-  } else if (playerBj && dealerBj) {
-    outcome = 'push';
-    payout = state.bet;
-    message = 'Both blackjack. Push.';
-  } else if (playerBj) {
-    outcome = 'blackjack';
-    payout = state.bet + Math.floor(state.bet * 1.5);
-    message = `Blackjack. You win ${payout - state.bet}.`;
-  } else if (dealerTotal > 21) {
-    outcome = 'win';
-    payout = state.bet * 2;
-    message = `Dealer busts. You win ${state.bet}.`;
-  } else if (dealerBj || dealerTotal > playerTotal) {
-    outcome = 'lose';
-    message = dealerBj ? 'Dealer blackjack.' : `Dealer ${dealerTotal} beats ${playerTotal}.`;
-  } else if (playerTotal > dealerTotal) {
-    outcome = 'win';
-    payout = state.bet * 2;
-    message = `You win ${state.bet}.`;
-  } else {
-    outcome = 'push';
-    payout = state.bet;
-    message = `Push at ${playerTotal}.`;
+function replaceActive(state: BjState, hand: BjHand): BjState {
+  return { ...state, hands: state.hands.with(state.active, hand) };
+}
+
+/** The dealer checks for blackjack before the player acts. */
+function peek(state: BjState): BjState {
+  if (isTwentyOne(state.dealer) || isBlackjack(state.hands[0])) {
+    return { ...state, phase: 'dealer', message: 'Checking for blackjack.' };
   }
+  const message = state.insurance > 0 ? 'No dealer blackjack. Insurance loses.' : 'Your move.';
+  return { ...state, phase: 'player', message };
+}
+
+/** Moves to the next unfinished hand, or to the dealer when none is left. */
+function advance(state: BjState): BjState {
+  const active = state.hands.findIndex((hand) => !hand.done);
+  if (active < 0) return { ...state, phase: 'dealer', message: 'Dealer plays.' };
+  const message =
+    state.hands.length > 1 ? `Playing hand ${active + 1} of ${state.hands.length}.` : 'Your move.';
+  return { ...state, active, message };
+}
+
+function settleHand(hand: BjHand, dealer: Card[]): BjHand {
+  const { total } = handValue(hand.cards);
+  const dealerTotal = handValue(dealer).total;
+  const dealerBlackjack = isTwentyOne(dealer);
+  const pay = (outcome: BjOutcome, multiple: number): BjHand => ({
+    ...hand,
+    outcome,
+    returned: hand.bet * multiple,
+  });
+
+  if (hand.surrendered) return pay('surrender', 0.5);
+  if (total > 21) return pay('bust', 0);
+  if (isBlackjack(hand)) return dealerBlackjack ? pay('push', 1) : pay('blackjack', 2.5);
+  if (dealerBlackjack) return pay('lose', 0);
+  if (dealerTotal > 21 || total > dealerTotal) return pay('win', 2);
+  return total === dealerTotal ? pay('push', 1) : pay('lose', 0);
+}
+
+function settle(state: BjState): BjState {
+  const hands = state.hands.map((hand) => settleHand(hand, state.dealer));
+  const dealerBlackjack = isTwentyOne(state.dealer);
+  const insuranceBack = dealerBlackjack ? state.insurance * 3 : 0;
+  const returned = hands.reduce((sum, hand) => sum + hand.returned, 0) + insuranceBack;
+  const staked = hands.reduce((sum, hand) => sum + hand.bet, 0) + state.insurance;
+
+  const dealerTotal = handValue(state.dealer).total;
+  let message = `Dealer has ${dealerTotal}.`;
+  if (dealerBlackjack) message = 'Dealer has blackjack.';
+  else if (dealerTotal > 21) message = `Dealer busts with ${dealerTotal}.`;
+  else if (hands.every((hand) => hand.outcome === 'surrender')) message = 'Half your bet is returned.';
+  if (state.insurance > 0) message += dealerBlackjack ? ' Insurance pays 2 to 1.' : ' Insurance lost.';
 
   return {
     ...state,
+    hands,
     dealerHoleHidden: false,
     phase: 'settled',
-    outcome,
-    payout,
-    bankroll: state.bankroll + payout,
+    net: returned - staked,
+    bankroll: state.bankroll + returned,
     message,
   };
 }
 
-function drawOne(shoe: Card[]): { shoe: Card[]; card: Card } {
-  const source = shoe.length === 0 ? freshShoe() : shoe;
-  return { card: source[0], shoe: source.slice(1) };
-}
-
 function freshShoe(): Card[] {
-  return shuffle(Array.from({ length: 6 }, () => createDeck()).flat());
+  return shuffle(Array.from({ length: DECKS }, () => createDeck()).flat());
 }

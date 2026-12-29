@@ -162,6 +162,88 @@
   }
 }
 
+/* Blackjack: cards shrink as hands are split, and on small or short tables. */
+.bj-felt {
+  container: felt / size;
+}
+
+.bj-center {
+  height: 112px;
+}
+
+.bj-cards {
+  zoom: 1.15;
+}
+
+.bj-cards[data-hands='3'],
+.bj-cards[data-hands='4'] {
+  zoom: 0.95;
+}
+
+@container felt (max-width: 640px) {
+  .bj-center {
+    height: 88px;
+  }
+
+  .bj-cards[data-hands='2'] {
+    zoom: 0.9;
+  }
+
+  .bj-cards[data-hands='3'] {
+    zoom: 0.68;
+  }
+
+  .bj-cards[data-hands='4'] {
+    zoom: 0.52;
+  }
+}
+
+@container felt (max-height: 460px) {
+  .bj-center {
+    height: 72px;
+  }
+
+  .bj-center svg {
+    height: 72px;
+  }
+
+  .bj-cards[data-hands] {
+    zoom: 0.72;
+  }
+}
+
+@container felt (max-height: 460px) and (max-width: 640px) {
+  .bj-cards[data-hands='3'],
+  .bj-cards[data-hands='4'] {
+    zoom: 0.5;
+  }
+}
+
+/* Phones held sideways: dealer and player sit side by side. */
+@container felt (max-height: 380px) {
+  .bj-layout {
+    flex-direction: row;
+    padding: 4px 24px;
+  }
+
+  .bj-layout > * {
+    flex: 0 1 auto;
+  }
+
+  .bj-center {
+    width: 200px;
+    height: auto;
+  }
+
+  .bj-center svg {
+    height: auto;
+  }
+
+  .bj-center h2 {
+    font-size: 1.5rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

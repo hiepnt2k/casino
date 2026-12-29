@@ -1,29 +1,67 @@
-import type { ActionResult, Card, GameState, Player } from './types';
-import { cardKey, createDeck, removeCards } from './deck';
-import { evaluateHand } from './handEvaluator';
-import { seatRole } from './gameEngine';
+import type { ActionResult, Card, GameState, Player, Street, TableAction } from './types';
+import { createDeck, removeCards } from './deck';
+import { equityAgainst, fastScore, hasStrongDraw, packCard, type Combo } from './equity';
 import {
-  aggressorRange,
+  CALL_FOUR_BET,
+  FIVE_BET,
+  FOUR_BET_BLUFF,
+  ISO_VALUE,
+  OVERLIMP,
+  bigRaiseRange,
   bluffThreeBet,
+  checkedBlindRange,
   continueVsThreeBet,
   flatRange,
   handKey,
   holds,
   inSet,
+  isLate,
   openRange,
+  pushRange,
+  rangeSet,
+  rejamRange,
   styleOf,
   valueThreeBet,
   type Style,
 } from './ranges';
 
-const RANKS = '23456789TJQKA';
+const SAMPLES = 900;
+const BOARD_SIZE: Record<Street, number> = { preflop: 0, flop: 3, turn: 4, river: 5, showdown: 5 };
 
-function seatIndex(state: GameState, player: Player): number {
-  return state.players.findIndex((p) => p.id === player.id);
+/** How far each style leans from the break-even line, as a share of the pot. */
+const CALL_LEAN: Record<Style, number> = { nit: -0.04, tag: 0, lag: 0.01, station: 0.09 };
+/** How often a weak hand is allowed to consider betting. */
+const BLUFF_RATE: Record<Style, number> = { nit: 0.35, tag: 0.6, lag: 0.8, station: 0.15 };
+
+/* ---------------------------------- table reading ---------------------------------- */
+
+function dealtSeats(state: GameState): number[] {
+  const n = state.players.length;
+  const seats: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const seat = (state.dealerIndex + i) % n;
+    if (state.players[seat].holeCards.length > 0) seats.push(seat);
+  }
+  return seats;
 }
 
-function positionOf(state: GameState, player: Player): string {
-  return seatRole(state, seatIndex(state, player)) ?? 'MP';
+/**
+ * Seat name by how many players are left behind, so the first seat at a short table
+ * uses a late-position chart rather than a 9-handed under-the-gun one.
+ */
+function chartPosition(state: GameState, player: Player): string {
+  const seats = dealtSeats(state);
+  const spot = seats.findIndex((seat) => state.players[seat].id === player.id);
+  if (seats.length === 2) return spot === 0 ? 'HU' : 'HUBB';
+  if (spot === 0) return 'BTN';
+  if (spot === 1) return 'SB';
+  if (spot === 2) return 'BB';
+  const fromButton = seats.length - spot;
+  return ['CO', 'HJ', 'LJ', 'MP', 'UTG+1', 'UTG'][fromButton - 1] ?? 'UTG';
+}
+
+function isBigBlind(position: string): boolean {
+  return position === 'BB' || position === 'HUBB';
 }
 
 function toCall(state: GameState, me: Player): number {
@@ -34,286 +72,535 @@ function canCheck(state: GameState, me: Player): boolean {
   return state.currentBet <= me.betThisStreet;
 }
 
-function preflopRaises(state: GameState) {
-  return (state.history ?? []).filter(
+function liveOpponents(state: GameState, me: Player): Player[] {
+  return state.players.filter((p) => p.id !== me.id && !p.isFolded && p.holeCards.length > 0);
+}
+
+function preflopRaises(state: GameState): TableAction[] {
+  return state.history.filter(
     (action) => action.street === 'preflop' && (action.kind === 'raise' || action.kind === 'bet'),
   );
 }
 
-function acted(state: GameState, playerId: number, kind: 'call' | 'raise' | 'bet' | 'check') {
-  return (state.history ?? []).some(
-    (action) => action.playerId === playerId && action.street === 'preflop' && action.kind === kind,
+/** Nit game fee this player would owe for putting chips in now. */
+function nitFee(state: GameState, me: Player): number {
+  if (state.nitId !== me.id || me.enteredPot) return 0;
+  const seated = state.players.filter(
+    (p) => p.id !== me.id && (p.chips > 0 || p.holeCards.length > 0),
+  ).length;
+  return Math.min(me.chips, state.bigBlind * seated);
+}
+
+/** Pot this player can actually win after calling, ignoring side pots they do not cover. */
+function potAfterCall(state: GameState, me: Player, call: number): number {
+  const mine = me.totalBet + call;
+  return state.players.reduce(
+    (sum, p) => sum + (p.id === me.id ? mine : Math.min(p.totalBet, mine)),
+    0,
   );
 }
 
-/** Extra chips to put in so the street total becomes `target`, or a legal min-raise. */
-function invest(state: GameState, me: Player, targetTotal: number): ActionResult {
-  const call = toCall(state, me);
-  if (me.chips <= call) return call > 0 ? { type: 'call' } : { type: 'check' };
+/** Street total at which this player and the deepest live opponent are all-in. */
+function effectiveTotal(state: GameState, me: Player): number {
+  const mine = me.chips - nitFee(state, me) + me.betThisStreet;
+  const theirs = liveOpponents(state, me).map((p) => p.chips + p.betThisStreet);
+  return Math.max(0, Math.min(mine, Math.max(0, ...theirs)));
+}
 
-  let extra = Math.max(0, Math.round(targetTotal) - me.betThisStreet);
+/* ------------------------------------- actions ------------------------------------- */
+
+function callOrCheck(call: number): ActionResult {
+  return call > 0 ? { type: 'call' } : { type: 'check' };
+}
+
+/** Raise so the street total becomes `targetTotal`, or a legal min-raise. */
+function raiseTo(state: GameState, me: Player, targetTotal: number): ActionResult {
+  const call = toCall(state, me);
   const minExtra = state.currentBet + state.minRaise - me.betThisStreet;
-  if (extra < minExtra) extra = minExtra;
-  extra = Math.min(extra, me.chips);
-  if (extra <= call) return call > 0 ? { type: 'call' } : { type: 'check' };
-  return { type: 'raise', amount: extra };
+  const extra = Math.min(
+    Math.max(Math.round(targetTotal) - me.betThisStreet, minExtra),
+    me.chips,
+  );
+  return extra > call ? { type: 'raise', amount: extra } : callOrCheck(call);
 }
 
-function betFraction(state: GameState, me: Player, fraction: number): ActionResult {
-  const call = toCall(state, me);
-  const pot = state.pot + call;
-  const extra = call + Math.round(pot * fraction);
-  return invest(state, me, me.betThisStreet + extra);
+/** Preflop raise that turns into an all-in once it would commit most of the stack. */
+function preflopRaise(state: GameState, me: Player, targetTotal: number): ActionResult {
+  const limit = effectiveTotal(state, me);
+  return raiseTo(state, me, targetTotal >= limit * 0.4 ? limit : targetTotal);
 }
 
-function openSize(position: string, bb: number): number {
-  if (position === 'UTG' || position === 'UTG+1' || position === 'SB') return bb * 3;
-  if (position === 'BTN' || position === 'CO') return Math.round(bb * 2.5);
-  return Math.round(bb * 2.5);
-}
+/* ---------------------------------- opponent ranges --------------------------------- */
 
-function threeBetSize(state: GameState, position: string): number {
-  const inPosition = position === 'BTN' || position === 'CO' || position === 'HJ';
-  return state.currentBet * (inPosition ? 3 : 4);
-}
+type WeightedSets = [Set<string>, number][];
 
-function boardWetness(cards: Card[]): number {
-  if (cards.length < 3) return 0;
-  const suitCount = new Map<string, number>();
-  for (const card of cards) suitCount.set(card.suit, (suitCount.get(card.suit) ?? 0) + 1);
-  const maxSuit = Math.max(...suitCount.values());
-  const unique = [...new Set(cards.map((card) => RANKS.indexOf(card.rank)))].sort((a, b) => a - b);
-  let connected = 0;
-  for (let i = 1; i < unique.length; i++) {
-    if (unique[i] - unique[i - 1] <= 2) connected += 1;
+/** Hands an opponent can hold from preflop action alone. Never looks at their cards. */
+function preflopSets(state: GameState, player: Player): WeightedSets {
+  const style: Style = player.isHuman ? 'tag' : styleOf(player.name);
+  const position = chartPosition(state, player);
+  const raises = preflopRaises(state);
+  const bb = state.bigBlind;
+  const last = raises[raises.length - 1];
+  const lastOwnRaise = raises.map((action) => action.playerId).lastIndexOf(player.id);
+  const called = state.history.some(
+    (a) => a.playerId === player.id && a.street === 'preflop' && a.kind === 'call',
+  );
+
+  if (lastOwnRaise >= 0 && last.playerId === player.id) {
+    const size = last.to / bb;
+    const previous = raises[lastOwnRaise - 1]?.to ?? bb;
+    const allIn = player.isAllIn && player.totalBet === last.to;
+    if ((allIn && last.to > previous * 3.5) || (lastOwnRaise === 0 && size > 5)) {
+      return [[bigRaiseRange(position, size, lastOwnRaise), 1]];
+    }
+    if (allIn && size <= 13) return [[bigRaiseRange(position, size, lastOwnRaise), 1]];
+    if (lastOwnRaise === 0) return [[openRange(position, style), 1]];
+    if (lastOwnRaise === 1) {
+      const opener = state.players.find((p) => p.id === raises[0].playerId);
+      const late = opener ? isLate(chartPosition(state, opener)) : false;
+      return [
+        [valueThreeBet(late), 1],
+        [bluffThreeBet(position, style), 0.35],
+      ];
+    }
+    return [
+      [continueVsThreeBet(style).fourBet, 1],
+      [rangeSet(FOUR_BET_BLUFF), 0.25],
+    ];
   }
-  let wet = 0;
-  if (maxSuit >= 3) wet += 0.5;
-  else if (maxSuit === 2) wet += 0.22;
-  wet += Math.min(0.4, connected * 0.12);
-  const paired = cards.length !== unique.length;
-  if (paired) wet -= 0.12;
-  return Math.max(0, Math.min(1, wet));
-}
 
-function hasNutBlocker(hole: Card[], board: Card[]): boolean {
-  const suitCount = new Map<string, number>();
-  for (const card of board) suitCount.set(card.suit, (suitCount.get(card.suit) ?? 0) + 1);
-  for (const [suit, count] of suitCount) {
-    if (count < 3) continue;
-    const heroSuited = hole.filter((card) => card.suit === suit);
-    if (heroSuited.length === 1 && heroSuited[0].rank === 'A') return true;
+  if (called && last && last.to > bb * 5 && raises.length === 1) {
+    return [[rangeSet('77+ ATs+ AJo+ KQs'), 1]];
   }
-  return false;
+  if (called && raises.length >= 3) return [[rangeSet(`${CALL_FOUR_BET} KK+ AKs`), 1]];
+  if (called && raises.length === 2) {
+    const plan = continueVsThreeBet(style);
+    return [
+      [plan.call, 1],
+      [plan.fourBet, 0.15],
+    ];
+  }
+  if (called) return [[flatRange(position, style), 1]];
+  if (isBigBlind(position)) return [[checkedBlindRange(), 1]];
+  return [[openRange(position, style), 1]];
 }
 
-function combosFor(range: Set<string>, dead: Card[]): Card[][] {
+function buildCombos(sets: WeightedSets, dead: Card[]): Combo[] {
   const deck = removeCards(createDeck(), dead);
-  const out: Card[][] = [];
+  const combos: Combo[] = [];
   for (let i = 0; i < deck.length; i++) {
     for (let j = i + 1; j < deck.length; j++) {
-      if (range.has(handKey(deck[i], deck[j]))) out.push([deck[i], deck[j]]);
+      const key = handKey(deck[i], deck[j]);
+      const weight = sets.reduce((max, [set, w]) => (set.has(key) ? Math.max(max, w) : max), 0);
+      if (weight > 0) combos.push({ a: packCard(deck[i]), b: packCard(deck[j]), key, weight });
     }
   }
-  return out;
+  return combos;
 }
 
-function rangeForOpponent(state: GameState, player: Player): Set<string> {
-  const style = player.isHuman ? 'tag' : styleOf(player.name);
-  const position = positionOf(state, player);
+function rampUp(value: number, from: number, width = 0.05): number {
+  return 1 / (1 + Math.exp((from - value) / width));
+}
+
+/** Chance that a hand at percentile `rank` of its range calls a bet. */
+function callChance(rank: number, draw: boolean, pressure: number): number {
+  const chance = Math.max(0.03, rampUp(rank, pressure * 1.1));
+  return draw ? Math.max(chance, pressure < 0.45 ? 0.85 : 0.45) : chance;
+}
+
+/** Chance that a hand bets or raises `size` times the pot: strong hands plus some bluffs. */
+function betChance(rank: number, draw: boolean, size: number, wide: boolean, raise: boolean): number {
+  let from = 0.4 + 0.3 * Math.min(size, 1) + 0.1 * Math.min(Math.max(size - 1, 0), 2);
+  if (wide && size <= 0.8) from -= 0.2;
+  if (raise) from += 0.12;
+  from = Math.min(from, 0.95);
+  const balance = size / (1 + size);
+  // Players rarely bluff enough when they shove far more than the pot.
+  const bluff = ((size > 2 ? 0.25 : 1) * balance * (1 - from)) / from;
+  const chance = bluff + (1 - bluff) * rampUp(rank, from, size > 2 ? 0.02 : 0.05);
+  return draw ? Math.max(chance, size > 1.5 ? 0.2 : 0.45) : chance;
+}
+
+function checkChance(rank: number): number {
+  return 1 - 0.65 * rampUp(rank, 0.7);
+}
+
+/** Reweights a range by how likely each hand is to take an action on this board. */
+function narrow(
+  range: Combo[],
+  board: number[],
+  chance: (rank: number, draw: boolean) => number,
+): { range: Combo[]; frequency: number } {
+  const scored = range
+    .map((combo) => ({ combo, score: fastScore([combo.a, combo.b, ...board]) }))
+    .sort((x, y) => x.score - y.score);
+  const total = scored.reduce((sum, item) => sum + item.combo.weight, 0);
+  const out: Combo[] = [];
+  let below = 0;
+  let kept = 0;
+  for (let i = 0; i < scored.length; ) {
+    let tied = 0;
+    let end = i;
+    while (end < scored.length && scored[end].score === scored[i].score) {
+      tied += scored[end].combo.weight;
+      end += 1;
+    }
+    const rank = (below + tied / 2) / total;
+    for (; i < end; i++) {
+      const { combo } = scored[i];
+      const weight = combo.weight * chance(rank, hasStrongDraw(combo.a, combo.b, board));
+      kept += weight;
+      out.push({ ...combo, weight });
+    }
+    below += tied;
+  }
+  return { range: out, frequency: total > 0 ? kept / total : 0 };
+}
+
+/** Preflop range, then narrowed by every postflop action this opponent has taken. */
+function readRange(state: GameState, player: Player, known: Card[]): Combo[] {
+  const dead = [...known, ...state.communityCards];
+  let range = buildCombos(preflopSets(state, player), dead);
+  if (range.length === 0) range = buildCombos([[openRange('BTN', 'lag'), 1]], dead);
+
   const raises = preflopRaises(state);
-  const last = raises[raises.length - 1];
-  const theirs = raises.filter((action) => action.playerId === player.id);
+  const wasAggressor = raises[raises.length - 1]?.playerId === player.id;
+  const board = state.communityCards.map(packCard);
 
-  if (theirs.length > 0 && last?.playerId === player.id) {
-    return aggressorRange(position, style, raises.length, theirs.length);
+  for (const action of state.history) {
+    if (action.playerId !== player.id || action.street === 'preflop') continue;
+    const seen = board.slice(0, BOARD_SIZE[action.street]);
+    if (action.kind === 'check') {
+      range = narrow(range, seen, checkChance).range;
+    } else if (action.kind === 'call') {
+      const pressure = action.facing / Math.max(1, action.pot);
+      range = narrow(range, seen, (rank, draw) => callChance(rank, draw, pressure)).range;
+    } else if (action.kind === 'bet' || action.kind === 'raise') {
+      const size = (action.paid - action.facing) / Math.max(1, action.pot + action.facing);
+      const wide = wasAggressor && action.street === 'flop' && action.kind === 'bet';
+      const raise = action.kind === 'raise';
+      range = narrow(range, seen, (rank, draw) => betChance(rank, draw, size, wide, raise)).range;
+    }
   }
-  if (raises.length >= 2 && acted(state, player.id, 'call')) {
-    return continueVsThreeBet(style).call;
-  }
-  if (acted(state, player.id, 'call') || position === 'BB') {
-    return flatRange(position, style);
-  }
-  return openRange(position, style);
+  return range;
 }
 
-function pickCombo(combos: Card[][], used: Set<string>): Card[] | null {
-  if (combos.length === 0) return null;
-  for (let attempt = 0; attempt < 16; attempt++) {
-    const combo = combos[Math.floor(Math.random() * combos.length)];
-    const a = cardKey(combo[0]);
-    const b = cardKey(combo[1]);
-    if (!used.has(a) && !used.has(b)) return combo;
+/** Share of this player's own believable range that their real hand beats. */
+function ownRank(state: GameState, me: Player, hero: number[], board: number[]): number {
+  const mine = fastScore([...hero, ...board]);
+  let below = 0;
+  let total = 0;
+  for (const combo of readRange(state, me, [])) {
+    const score = fastScore([combo.a, combo.b, ...board]);
+    total += combo.weight;
+    if (score < mine) below += combo.weight;
+    else if (score === mine) below += combo.weight / 2;
   }
+  return total > 0 ? below / total : 0;
+}
+
+/* -------------------------------------- preflop ------------------------------------- */
+
+/** Call, jam or fold by pot odds when a large part of the stack is at stake. */
+function playForStack(state: GameState, me: Player, style: Style): ActionResult {
+  const call = toCall(state, me);
+  const fee = nitFee(state, me);
+  if (fee > 0 && me.chips <= fee) return { type: 'fold' };
+  const paid = Math.min(call, me.chips - fee);
+
+  // Blinds and limpers still to act are not in the pot yet.
+  const entered = liveOpponents(state, me).filter(
+    (p) => p.isAllIn || p.betThisStreet >= state.currentBet,
+  );
+  const behind = liveOpponents(state, me).filter((p) => !p.isAllIn && !p.hasActed).length;
+  const ranges = entered.map((p) => readRange(state, p, me.holeCards));
+  const equity = equityAgainst(me.holeCards.map(packCard), [], ranges, SAMPLES * 2);
+
+  const pot = potAfterCall(state, me, paid);
+  const allIn = paid >= me.chips - fee || entered.every((p) => p.isAllIn);
+  const needed = (paid + fee) / pot + 0.012 * behind + (allIn ? 0.01 : 0.06) - CALL_LEAN[style] / 2;
+  if (equity < needed) return { type: 'fold' };
+
+  const left = me.chips - fee - paid;
+  if (!allIn && left < pot && equity > 0.45) return raiseTo(state, me, effectiveTotal(state, me));
+  return { type: 'call' };
+}
+
+function openSize(state: GameState, position: string, depth: number, limpers: number): number {
+  const early = position === 'UTG' || position === 'UTG+1' || position === 'SB';
+  const base = depth <= 25 ? 2.2 : early ? 3 : 2.5;
+  const isolate = limpers > 0 ? Math.max(0, 3 - base) + limpers : 0;
+  const outOfPosition = limpers > 0 && (position === 'SB' || isBigBlind(position)) ? 1 : 0;
+  return state.bigBlind * (base + isolate + outOfPosition);
+}
+
+/** Hands worth paying the nit fee for, or null when the fee is small enough to ignore. */
+function feeRange(feeBb: number): Set<string> | null {
+  if (feeBb >= 6) return rangeSet('JJ+ AKs AKo');
+  if (feeBb >= 4) return rangeSet('99+ AQs+ AKo');
+  if (feeBb >= 2) return rangeSet('77+ ATs+ AJo+ KQs');
   return null;
 }
 
-/**
- * Equity versus the hands opponents can actually hold given how the hand was played.
- * Random cards are only a fallback when a range has no live combos.
- */
-function equityVsRanges(state: GameState, me: Player): number {
-  const opps = state.players.filter((p) => p.id !== me.id && !p.isFolded && p.holeCards.length > 0);
-  if (opps.length === 0) return 1;
-  const dead = [...me.holeCards, ...state.communityCards];
-  const buckets = opps.map((player) => {
-    const ranged = combosFor(rangeForOpponent(state, player), dead);
-    return ranged.length > 0 ? ranged : combosFor(openRange('BTN', 'lag'), dead);
-  });
-  const samples = opps.length >= 4 ? 18 : 28;
-  const need = 5 - state.communityCards.length;
-  let wins = 0;
-  let ties = 0;
-
-  for (let sample = 0; sample < samples; sample++) {
-    const used = new Set(dead.map(cardKey));
-    const board = [...state.communityCards];
-    const deck = removeCards(createDeck(), [...dead]);
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    let cursor = 0;
-    for (let i = 0; i < need; i++) {
-      board.push(deck[cursor]);
-      used.add(cardKey(deck[cursor]));
-      cursor += 1;
-    }
-
-    const mine = evaluateHand([...me.holeCards, ...board]).score;
-    let best = -1;
-    let tied = 0;
-    for (const bucket of buckets) {
-      const combo = pickCombo(bucket, used);
-      if (!combo) continue;
-      used.add(cardKey(combo[0]));
-      used.add(cardKey(combo[1]));
-      const score = evaluateHand([...combo, ...board]).score;
-      if (score > best) {
-        best = score;
-        tied = 1;
-      } else if (score === best) {
-        tied += 1;
-      }
-    }
-    if (best < 0 || mine > best) wins += 1;
-    else if (mine === best) ties += 1 / (tied + 1);
-  }
-
-  return (wins + ties) / samples;
+/** True when folding much longer would make this player the next nit. */
+function nearNit(state: GameState, me: Player): boolean {
+  if (state.nitId === me.id || me.handsIdle < 6) return false;
+  const rivals = state.players.filter((p) => p.id !== me.id && p.chips > 0 && p.id !== state.nitId);
+  return rivals.length >= 3 && rivals.every((p) => p.handsIdle <= me.handsIdle);
 }
 
-function preflop(state: GameState, me: Player, style: Style, position: string): ActionResult {
+function preflop(state: GameState, me: Player, style: Style): ActionResult {
   const hole = me.holeCards;
+  const bb = state.bigBlind;
+  const position = chartPosition(state, me);
   const raises = preflopRaises(state);
   const facing = toCall(state, me);
-  const bb = state.bigBlind;
-  const opening = inSet(openRange(position, style), hole);
-  const value = inSet(valueThreeBet(), hole);
-  const bluff = inSet(bluffThreeBet(position, style), hole);
-  const flat = inSet(flatRange(position, style), hole);
+  const depth = effectiveTotal(state, me) / bb;
+  const fee = nitFee(state, me);
+  const worthFee = feeRange(fee / bb);
 
-  if (canCheck(state, me)) {
-    if (opening && position === 'BB' && Math.random() < (style === 'nit' ? 0.35 : 0.6)) {
-      return invest(state, me, openSize(position, bb));
-    }
-    return { type: 'check' };
+  if (fee > 0 && (me.chips <= fee || (worthFee && !inSet(worthFee, hole)))) {
+    return canCheck(state, me) ? { type: 'check' } : { type: 'fold' };
   }
 
   if (raises.length === 0) {
-    if (opening) return invest(state, me, openSize(position, bb));
-    if (style === 'station' && position === 'SB' && flat && facing <= bb) return { type: 'call' };
+    const limpers = state.history.filter((a) => a.kind === 'call').length;
+    if (canCheck(state, me)) {
+      if (depth <= 13) {
+        return holds('66+ A8s+ ATo+ KTs+ KQo', hole)
+          ? raiseTo(state, me, effectiveTotal(state, me))
+          : { type: 'check' };
+      }
+      const bluff = (style === 'lag' || style === 'tag') && holds('A5s A4s 76s 65s', hole);
+      if (holds(ISO_VALUE, hole) || (bluff && Math.random() < 0.3)) {
+        return preflopRaise(state, me, openSize(state, position, depth, limpers));
+      }
+      return { type: 'check' };
+    }
+
+    if (depth <= 13) {
+      const jams = pushRange(position, depth);
+      const strong = limpers === 0 || holds('55+ A8s+ ATo+ KTs+ KQo QJs', hole);
+      return inSet(jams, hole) && strong
+        ? raiseTo(state, me, effectiveTotal(state, me))
+        : { type: 'fold' };
+    }
+
+    // About to become the nit: a slightly loose open is cheaper than the fee later.
+    const openStyle: Style = nearNit(state, me) ? (style === 'nit' ? 'tag' : 'lag') : style;
+    const wantsRaise =
+      limpers === 0
+        ? inSet(openRange(position, openStyle), hole)
+        : holds(ISO_VALUE, hole) && inSet(openRange(position, style), hole);
+    if (wantsRaise) return preflopRaise(state, me, openSize(state, position, depth, limpers));
+
+    const canLimpBehind = limpers > 0 && depth >= 30 && style !== 'nit' && isLate(position);
+    if (canLimpBehind && holds(OVERLIMP, hole)) return { type: 'call' };
+    if (style === 'station' && position === 'SB' && inSet(flatRange(position, style), hole)) {
+      return { type: 'call' };
+    }
     return { type: 'fold' };
   }
+
+  const last = raises[raises.length - 1];
+  const raiser = state.players.find((p) => p.id === last.playerId);
+  const callers = state.history.filter((a) => a.kind === 'call' && a.facing > bb).length;
+  if (raiser?.isAllIn || facing >= me.chips * 0.35) return playForStack(state, me, style);
 
   if (raises.length === 1) {
-    const opener = state.players.find((player) => player.id === raises[0].playerId);
-    const openerPos = opener ? positionOf(state, opener) : 'MP';
-    const early = openerPos === 'UTG' || openerPos === 'UTG+1' || openerPos === 'MP' || openerPos === 'LJ';
-    const bluffFreq = style === 'lag' ? 0.65 : style === 'tag' ? 0.4 : 0;
-    if (value || (bluff && Math.random() < bluffFreq * (early ? 0.45 : 1))) {
-      return invest(state, me, threeBetSize(state, position));
+    const raiserPosition = raiser ? chartPosition(state, raiser) : 'MP';
+    const late = isLate(raiserPosition);
+    const early = !late && raiserPosition !== 'HJ';
+    const size = last.to / bb;
+
+    if (depth <= 25 && inSet(rejamRange(depth, late), hole)) {
+      return raiseTo(state, me, effectiveTotal(state, me));
     }
-    const priceOk = facing <= bb * (position === 'BB' ? 4 : 3.5);
-    const tight = holds('77+ AJs ATs KQs QJs JTs T9s', hole);
-    const canFlat = !value && priceOk && (early ? position === 'BB' ? holds('77+ ATs+ AJo+ KQs QJs JTs', hole) : tight : flat);
-    if (canFlat) return { type: 'call' };
+    if (depth <= 25 && !isBigBlind(position)) return { type: 'fold' };
+
+    const value = inSet(valueThreeBet(late && size <= 4), hole);
+    const bluffRate = style === 'lag' ? 0.65 : style === 'tag' ? 0.4 : 0;
+    const bluff =
+      depth > 25 &&
+      size <= 4 &&
+      inSet(bluffThreeBet(position, style), hole) &&
+      Math.random() < bluffRate * (early ? 0.45 : 1);
+    if (value || bluff) {
+      const inPosition = !['SB', 'BB', 'HUBB'].includes(position);
+      return preflopRaise(state, me, last.to * ((inPosition ? 3 : 4) + callers));
+    }
+
+    const flat = inSet(flatRange(position, style), hole);
+    const cheap = facing <= bb * 3.5;
+    const versusEarly = isBigBlind(position)
+      ? '22+ A9s+ A5s A4s AJo+ KTs+ KQo QTs+ JTs T9s 98s 87s'
+      : '66+ AJs ATs KQs QJs JTs T9s';
+    if (cheap && flat && (!early || holds(versusEarly, hole))) return { type: 'call' };
     if (style === 'station' && flat && facing <= bb * 6) return { type: 'call' };
+    if (!cheap && flat) return playForStack(state, me, style);
     return { type: 'fold' };
   }
 
-  const plan = continueVsThreeBet(style);
-  if (inSet(plan.fourBet, hole)) {
-    if (me.chips < bb * 40) return invest(state, me, me.betThisStreet + me.chips);
-    return invest(state, me, state.currentBet * 2.4);
+  if (depth <= 30) return playForStack(state, me, style);
+
+  if (raises.length === 2) {
+    const plan = continueVsThreeBet(style);
+    const opened = raises[0].playerId === me.id;
+    const bluffRate = style === 'lag' ? 0.5 : style === 'tag' ? 0.3 : 0;
+    const bluff = opened && holds(FOUR_BET_BLUFF, hole) && Math.random() < bluffRate;
+    if (inSet(plan.fourBet, hole) || bluff) return preflopRaise(state, me, last.to * 2.3);
+    // Calling a 3-bet cold, with the opener still behind, needs a much stronger hand.
+    const callable = opened ? inSet(plan.call, hole) : holds('QQ JJ AKs AKo AQs', hole);
+    return callable && facing <= bb * 14 ? { type: 'call' } : { type: 'fold' };
   }
-  if (inSet(plan.call, hole) && facing <= bb * 14) return { type: 'call' };
+
+  if (holds(FIVE_BET, hole)) return raiseTo(state, me, effectiveTotal(state, me));
+  if (holds(CALL_FOUR_BET, hole) && facing <= bb * 18) return { type: 'call' };
   return { type: 'fold' };
 }
 
-function postflop(state: GameState, me: Player, style: Style, position: string): ActionResult {
-  const equity = equityVsRanges(state, me);
+/* ------------------------------------- postflop ------------------------------------- */
+
+/** Last to act among players who can still bet. */
+function hasPosition(state: GameState, me: Player): boolean {
+  const n = state.players.length;
+  for (let i = 0; i < n; i++) {
+    const p = state.players[(state.dealerIndex - i + n) % n];
+    if (p.id === me.id) return true;
+    if (p.holeCards.length > 0 && !p.isFolded && !p.isAllIn) return false;
+  }
+  return true;
+}
+
+interface Option {
+  action: ActionResult;
+  value: number;
+}
+
+function best(options: Option[], noise: number): ActionResult {
+  let top = options[0];
+  let topValue = -Infinity;
+  for (const option of options) {
+    const value = option.value + (Math.random() - 0.5) * 2 * noise;
+    if (value > topValue) {
+      top = option;
+      topValue = value;
+    }
+  }
+  return top.action;
+}
+
+/**
+ * Picks the action with the best estimated chip value. Bets are worth the pot when
+ * everyone folds, plus the showdown value against the hands that would continue.
+ */
+function postflop(state: GameState, me: Player, style: Style): ActionResult {
+  const hero = me.holeCards.map(packCard);
+  const board = state.communityCards.map(packCard);
+  const opponents = liveOpponents(state, me);
+  const reads = opponents.map((player) => ({ player, range: readRange(state, player, me.holeCards) }));
+  const active = reads.filter((read) => !read.player.isAllIn && read.player.chips > 0);
+  const allIn = reads.filter((read) => read.player.isAllIn);
+
+  const equity = equityAgainst(hero, board, reads.map((read) => read.range), SAMPLES);
+  const pot = state.pot;
   const call = toCall(state, me);
-  const odds = call <= 0 ? 0 : call / (state.pot + call);
-  const wet = boardWetness(state.communityCards);
+  const fee = nitFee(state, me);
+  const river = state.street === 'river';
+  const draw = hasStrongDraw(hero[0], hero[1], board);
+  const inPosition = hasPosition(state, me);
   const raises = preflopRaises(state);
-  const aggressor = raises.length > 0 && raises[raises.length - 1].playerId === me.id;
-  const inPosition = position === 'BTN' || position === 'CO' || position === 'HJ';
-  const slack = style === 'station' ? -0.1 : style === 'nit' ? 0.04 : style === 'lag' ? -0.02 : 0;
-  const spr = me.chips / Math.max(1, state.pot);
+  const aggressorId = raises[raises.length - 1]?.playerId;
+  const aggressor = aggressorId === me.id;
+  const checking = canCheck(state, me);
 
-  if (canCheck(state, me)) {
-    const cbetSize = wet > 0.45 ? 0.66 : 0.33;
-    if (equity >= (style === 'nit' ? 0.7 : 0.6)) {
-      return betFraction(state, me, wet > 0.45 ? 0.75 : 0.66);
+  const maxInvest = Math.min(
+    me.chips - fee,
+    Math.max(0, ...active.map(({ player }) => player.chips + player.betThisStreet)) - me.betThisStreet,
+  );
+  const committed = maxInvest <= call;
+  // Out of position, middling hands rarely get to showdown for free.
+  const realize = river || committed ? 1 : inPosition ? 0.97 : 0.9;
+
+  const options: Option[] = [];
+  if (checking) {
+    options.push({ action: { type: 'check' }, value: equity * realize * pot });
+  } else {
+    const paid = Math.min(call, me.chips - fee);
+    const drawBonus = draw && !river && !committed ? 0.04 : 0;
+    const share = Math.min(1, equity * realize + drawBonus);
+    options.push({ action: { type: 'fold' }, value: 0 });
+    let value = share * potAfterCall(state, me, paid) - paid - fee + CALL_LEAN[style] * pot;
+    // Heads-up, defend the top of our own range so constant bluffing does not pay.
+    const pressure = paid / Math.max(1, pot);
+    // Huge overbets are almost always the nuts, so ask for a clear edge before calling one.
+    if (pressure > 0.67) value -= 0.08 * potAfterCall(state, me, paid);
+    if (opponents.length === 1 && fee === 0 && pressure <= 0.6 && style !== 'nit') {
+      const defends = ownRank(state, me, hero, board) >= pressure + 0.05;
+      if (defends) value = Math.max(value, 0.04 * pot);
     }
-    if (aggressor && state.street === 'flop') {
-      const freq = style === 'nit' ? 0.45 : style === 'lag' ? 0.85 : style === 'station' ? 0.35 : 0.7;
-      if (equity >= 0.4 || Math.random() < freq * (wet > 0.55 ? 0.65 : 1)) {
-        return betFraction(state, me, cbetSize);
-      }
-    }
-    if (state.street === 'turn' && aggressor && equity >= 0.48 && style !== 'station') {
-      return betFraction(state, me, wet > 0.5 ? 0.7 : 0.55);
-    }
-    if (state.street === 'river' && equity >= 0.64) {
-      return betFraction(state, me, inPosition ? 0.66 : 0.75);
-    }
-    if (
-      state.street === 'river' &&
-      equity < 0.35 &&
-      hasNutBlocker(me.holeCards, state.communityCards) &&
-      style !== 'nit' &&
-      style !== 'station' &&
-      Math.random() < (style === 'lag' ? 0.4 : 0.22)
-    ) {
-      return betFraction(state, me, 0.66);
-    }
-    return { type: 'check' };
+    options.push({ action: { type: 'call' }, value });
   }
 
-  if (equity >= 0.78 && me.chips > call && (spr < 2.2 || equity >= 0.86)) {
-    return invest(state, me, me.betThisStreet + me.chips);
-  }
-  if (equity >= 0.7 && me.chips > call * 2 && style !== 'station') {
-    return betFraction(state, me, 0.8);
+  // Leave the betting to the preflop raiser most of the time, so checks keep strong hands.
+  const raiserToAct =
+    state.street === 'flop' &&
+    checking &&
+    active.some(({ player }) => player.id === aggressorId && !player.hasActed);
+  if (raiserToAct && Math.random() < 0.9) return { type: 'check' };
+  if (checking && !river && equity > 0.85 && Math.random() < 0.15) return { type: 'check' };
+
+  const base = pot + call;
+  const minInvest = call + state.minRaise;
+  const sizes = checking ? (river ? [0.4, 0.75, 1.2] : [0.33, 0.7, 1]) : [0.7, 1.05];
+  const invests = new Set<number>();
+  if (active.length > 0 && maxInvest > call) {
+    for (const size of sizes) {
+      let invest = Math.max(minInvest, Math.round(call + base * size));
+      // Get the rest in when little would be left, but never overshove a deep stack.
+      if (maxInvest - invest < 0.35 * (base + invest)) invest = maxInvest;
+      invest = Math.min(invest, maxInvest);
+      if (invest > call && invest - call <= base * 1.6) invests.add(invest);
+    }
   }
 
-  const riverFloor = style === 'station' ? 0.28 : style === 'nit' ? 0.46 : 0.38;
-  const pricedIn = equity >= odds + slack;
-  if (state.street === 'river') {
-    if (equity >= riverFloor && pricedIn) return { type: 'call' };
-    return { type: 'fold' };
+  const streetRate = state.street === 'flop' ? 1 : state.street === 'turn' ? 0.85 : 0.8;
+  const roleRate = !checking ? 0.35 : aggressor ? 1 : 0.45;
+  const mayBluff =
+    allIn.length === 0 &&
+    Math.random() < BLUFF_RATE[style] * streetRate * roleRate * (draw && !river ? 1.7 : 1);
+
+  for (const invest of invests) {
+    const extra = invest - call;
+    const pressure = extra / (pot + invest);
+    const replies = active.map(({ range }) =>
+      narrow(range, board, (rank, isDraw) => callChance(rank, isDraw, pressure)),
+    );
+    const everyoneFolds = replies.reduce((chance, reply) => chance * (1 - reply.frequency), 1);
+    const likeliest = replies.reduce((a, b) => (b.frequency > a.frequency ? b : a));
+    const called =
+      equityAgainst(hero, board, [likeliest.range, ...allIn.map((read) => read.range)], SAMPLES) -
+      0.03 * (active.length - 1);
+
+    const isBluff = called < 0.5;
+    // Medium hands gain nothing on the river when only better hands call.
+    if (isBluff && river && equity > 0.4) continue;
+    if (isBluff && !mayBluff) continue;
+
+    const uncontested = allIn.length > 0 ? equity * pot : pot;
+    const value =
+      everyoneFolds * uncontested +
+      (1 - everyoneFolds) * (called * (pot + invest + extra) - invest) -
+      fee +
+      (isBluff ? 0.04 * pot : 0);
+    options.push({ action: raiseTo(state, me, me.betThisStreet + invest), value });
   }
-  if (pricedIn && equity >= (style === 'nit' ? 0.34 : 0.28)) return { type: 'call' };
-  if (style === 'station' && equity >= 0.22 && call <= state.pot * 0.6) return { type: 'call' };
-  return { type: 'fold' };
+
+  return best(options, 0.03 * pot);
 }
 
 export function decideBotAction(state: GameState, me: Player): ActionResult {
   if (me.holeCards.length < 2) return { type: 'check' };
   const style = styleOf(me.name);
-  const position = positionOf(state, me);
-  if (state.street === 'preflop') return preflop(state, me, style, position);
-  return postflop(state, me, style, position);
+  return state.street === 'preflop' ? preflop(state, me, style) : postflop(state, me, style);
 }

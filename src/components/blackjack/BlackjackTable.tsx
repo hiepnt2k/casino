@@ -1,224 +1,281 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CardView } from '@/components/poker/CardView';
 import {
+  MIN_BET,
+  STARTING_BANKROLL,
+  act,
+  availableActions,
   createBjState,
   dealHand,
   dealerStep,
-  doubleDown,
-  handTotal,
-  hit,
+  decideInsurance,
   nextBet,
-  stand,
+  type BjAction,
   type BjState,
 } from '@/lib/blackjack/engine';
+import { CHIP_VALUES, Chip, ChipStack, formatChips } from './Chip';
+import { DealerHand, PlayerHand } from './HandView';
 
-const PRESETS = [25, 50, 100, 200];
+const GOLD = 'bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408]';
+const BLUE = 'bg-[linear-gradient(180deg,#3c516e,#24344c)] text-[#f4f7fb]';
+const RED = 'bg-[linear-gradient(180deg,#9a3d3d,#6e2424)] text-white';
+const PLAIN = 'border border-[#e4c36a]/35 text-[#e7dcc8] enabled:hover:border-[#e4c36a]';
+
+const ACTIONS: { id: BjAction; label: string; hotkey: string; tone: string }[] = [
+  { id: 'hit', label: 'Hit', hotkey: 'H', tone: GOLD },
+  { id: 'stand', label: 'Stand', hotkey: 'S', tone: RED },
+  { id: 'double', label: 'Double', hotkey: 'D', tone: BLUE },
+  { id: 'split', label: 'Split', hotkey: 'P', tone: BLUE },
+  { id: 'surrender', label: 'Surrender', hotkey: 'R', tone: PLAIN },
+];
 
 export function BlackjackTable() {
   const [state, setState] = useState<BjState>(() => createBjState());
   const [wager, setWager] = useState(50);
 
+  const allowed = availableActions(state);
+  const settled = state.phase === 'settled';
+  const betting = state.phase === 'betting';
+  const broke = (betting || settled) && state.bankroll < MIN_BET;
+  const maxBet = Math.floor(state.bankroll);
+  const bet = Math.min(wager, maxBet);
+
   useEffect(() => {
     if (state.phase !== 'dealer') return;
-    const t = window.setTimeout(() => setState((current) => dealerStep(current)), 700);
+    // Give the last dealt cards time to land before the hole card turns.
+    const wait = state.dealerHoleHidden ? 1000 : 750;
+    const t = window.setTimeout(() => setState(dealerStep), wait);
     return () => window.clearTimeout(t);
   }, [state]);
 
-  const visibleDealer = state.dealerHoleHidden ? state.dealer.slice(0, 1) : state.dealer;
-  const playerTotal = state.player.length ? handTotal(state.player) : 0;
-  const dealerTotal = visibleDealer.length ? handTotal(visibleDealer) : 0;
-  const canDouble = state.phase === 'player' && state.player.length === 2 && state.bankroll >= state.bet;
-  const sized = Math.min(Math.max(wager, 1), state.bankroll);
+  const play = useCallback((action: BjAction) => setState((current) => act(current, action)), []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const match = ACTIONS.find((item) => item.hotkey === event.key.toUpperCase());
+      if (match) play(match.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [play]);
+
+  const deal = () => setState((current) => dealHand(nextBet(current), bet));
+  const rebuy = () => {
+    setState(createBjState());
+    setWager(50);
+  };
 
   return (
-    <div className="relative flex h-dvh max-h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_70%_45%_at_50%_42%,rgba(36,92,58,0.28),transparent_70%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.45),transparent_50%),#090b10] text-[#f6f1e7]">
-      <header className="mx-auto mt-2 grid w-[min(1080px,calc(100%-24px))] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl border border-[rgba(255,244,214,0.08)] bg-[rgba(16,18,24,0.72)] px-3 py-2 backdrop-blur-md max-[760px]:grid-cols-1 max-[760px]:justify-items-center">
-        <div className="flex items-center gap-2.5">
+    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-[#090b10] text-[#f6f1e7]">
+      <header className="mx-auto flex w-full max-w-[1120px] shrink-0 items-center justify-between gap-3 px-4 py-2.5">
+        <div className="flex items-center gap-3">
           <Link
             href="/"
             aria-label="Back to games"
-            className="grid size-[38px] place-items-center rounded-xl bg-[linear-gradient(160deg,#f0d78c,#b8892d)] text-sm font-extrabold text-[#1a1408] shadow-[0_6px_16px_rgba(201,162,39,0.25)]"
+            className="grid size-10 place-items-center rounded-xl bg-[linear-gradient(160deg,#f0d78c,#b8892d)] text-sm font-extrabold text-[#1a1408]"
           >
             21
           </Link>
-          <div>
-            <h1 className="font-display text-[1.55rem] leading-none font-bold tracking-wide">Blackjack</h1>
-            <p className="mt-0.5 text-[0.72rem] tracking-[0.06em] text-[#a89b86] uppercase">
-              Dealer stands on 17 · Blackjack pays 3:2
-            </p>
-          </div>
+          <h1 className="font-display text-[1.7rem] leading-none font-bold">Blackjack</h1>
         </div>
-        <p className="m-0 text-sm text-[#e7dcc8]">{state.message}</p>
-        <div className="flex justify-end text-[0.78rem] text-[#a89b86]">
-          Bankroll <strong className="ml-1 text-[#f6f1e7] tabular-nums">{state.bankroll.toLocaleString()}</strong>
-        </div>
+        <dl className="m-0 flex items-baseline gap-2">
+          <dt className="text-sm text-[#a89b86]">Bankroll</dt>
+          <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatChips(state.bankroll)}</dd>
+        </dl>
       </header>
 
-      <main className="relative mx-auto my-1 min-h-0 w-[min(1080px,calc(100%-12px))] flex-1 overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-[6%] inset-y-[2%] flex flex-col items-center justify-evenly rounded-[42px] border-[12px] border-[#5a3a22] bg-[radial-gradient(ellipse_at_50%_42%,rgba(255,255,255,0.1),transparent_36%),radial-gradient(ellipse_at_50%_55%,#1c9a5c_0%,#0d6a3e_48%,#084e2e_100%)] px-6 shadow-[inset_0_0_0_2px_rgba(228,195,106,0.45),inset_0_0_70px_rgba(0,0,0,0.38),0_0_0_8px_#2a1a10,0_22px_50px_rgba(0,0,0,0.45)] max-[760px]:inset-x-[2%] max-[760px]:border-8">
-          <HandRow label="Dealer" total={state.dealer.length ? dealerTotal : null} hiddenHole={state.dealerHoleHidden}>
-            {state.dealer.map((card, index) => (
-              <CardView
-                key={`${card.rank}${card.suit}-${index}`}
-                card={card}
-                small
-                faceDown={state.dealerHoleHidden && index === 1}
-                delay={index * 120}
-              />
-            ))}
-          </HandRow>
-
-          {state.bet > 0 && (
-            <div className="rounded-full border border-[#e4c36a]/35 bg-[rgba(6,16,10,0.62)] px-4 py-1.5 text-sm">
-              Bet <strong className="ml-1 text-[#f0d78c] tabular-nums">{state.bet.toLocaleString()}</strong>
+      <main className="mx-auto min-h-0 w-full max-w-[1120px] flex-1 px-2 sm:px-4">
+        <div className="bj-felt relative h-full rounded-[28px_28px_50%_50%/28px_28px_18%_18%] border-[10px] border-[#4d3220] bg-[radial-gradient(ellipse_at_50%_30%,#178a52_0%,#0d6a3e_45%,#07452a_100%)] shadow-[inset_0_0_0_2px_rgba(228,195,106,0.4),inset_0_0_60px_rgba(0,0,0,0.35)] max-sm:rounded-[24px] max-sm:border-[6px]">
+          <div className="bj-layout flex h-full flex-col items-center justify-between px-2 pt-3 pb-4">
+            <div className="flex min-h-0 flex-1 items-center">
+              {state.dealer.length > 0 ? (
+                <DealerHand cards={state.dealer} hideHole={state.dealerHoleHidden} round={state.round} />
+              ) : (
+                <EmptyCards />
+              )}
             </div>
-          )}
 
-          <HandRow label="You" total={state.player.length ? playerTotal : null}>
-            {state.player.map((card, index) => (
-              <CardView key={`${card.rank}${card.suit}-${index}`} card={card} small delay={index * 120} />
-            ))}
-          </HandRow>
+            <div className="bj-center grid w-full shrink-0 place-items-center">
+              {settled ? <Result state={state} /> : <TableRules />}
+            </div>
+
+            <div className="flex min-h-0 flex-1 items-center justify-center gap-2 sm:gap-8">
+              {state.hands.length > 0 ? (
+                state.hands.map((hand, index) => {
+                  const playing = state.phase === 'player';
+                  return (
+                    <PlayerHand
+                      key={index}
+                      hand={hand}
+                      index={index}
+                      count={state.hands.length}
+                      active={playing && index === state.active}
+                      waiting={playing && index !== state.active}
+                      round={state.round}
+                    />
+                  );
+                })
+              ) : (
+                <BetSpot amount={broke ? 0 : bet} />
+              )}
+            </div>
+          </div>
         </div>
-
       </main>
 
-      <section className="relative z-10 mx-auto mb-1.5 flex w-[min(980px,calc(100%-16px))] shrink-0 flex-col items-center gap-2 rounded-[14px] border border-[#e4c36a]/20 bg-[linear-gradient(180deg,rgba(22,25,32,0.96),rgba(12,14,18,0.96))] px-3 py-2">
-        {state.phase === 'betting' && state.bankroll > 0 && (
-          <>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {PRESETS.filter((amount) => amount <= state.bankroll).map((amount) => (
+      <section
+        aria-label="Controls"
+        className="mx-auto flex min-h-[138px] max-sm:min-h-[158px] w-full max-w-[760px] shrink-0 flex-col items-center justify-center gap-2.5 px-3 pt-2 pb-3"
+      >
+        <p className="m-0 text-center text-[0.95rem] font-semibold text-[#e7dcc8]" role="status" aria-live="polite">
+          {broke ? 'You are out of chips.' : state.message}
+        </p>
+
+        {broke && (
+          <button type="button" className={`${button} ${GOLD}`} onClick={rebuy}>
+            Start again with {formatChips(STARTING_BANKROLL)}
+          </button>
+        )}
+
+        {betting && !broke && (
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <div className="flex gap-2">
+              {CHIP_VALUES.map((value) => (
                 <button
-                  key={amount}
+                  key={value}
                   type="button"
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-sm font-bold ${sized === amount ? 'border-[#e4c36a] bg-[#e4c36a]/15 text-[#f0d78c]' : 'border-[#e4c36a]/30 text-[#e7dcc8]'}`}
-                  onClick={() => setWager(amount)}
+                  aria-label={`Add ${value} to bet`}
+                  disabled={bet + value > maxBet}
+                  onClick={() => setWager(bet + value)}
+                  className={`cursor-pointer rounded-full transition-transform enabled:hover:-translate-y-1 enabled:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-35 ${focus}`}
                 >
-                  {amount}
+                  <Chip value={value} size={52} />
                 </button>
               ))}
-              <button
-                type="button"
-                className="cursor-pointer rounded-full border border-[#e4c36a]/30 px-3 py-1 text-sm font-bold text-[#e7dcc8]"
-                onClick={() => setWager(state.bankroll)}
-              >
+            </div>
+            <div className="flex gap-2">
+              <button type="button" className={`${button} ${PLAIN}`} disabled={bet === 0} onClick={() => setWager(0)}>
+                Clear
+              </button>
+              <button type="button" className={`${button} ${PLAIN}`} disabled={bet === maxBet} onClick={() => setWager(maxBet)}>
                 Max
               </button>
+              <button type="button" className={`${button} ${GOLD} min-w-[104px]`} disabled={bet < MIN_BET} onClick={deal}>
+                {bet < MIN_BET ? `Min ${MIN_BET}` : `Deal ${formatChips(bet)}`}
+              </button>
             </div>
-            <button
-              className="cursor-pointer rounded-xl bg-[linear-gradient(180deg,#f0d78c,#c9a227)] px-6 py-2 text-sm font-extrabold text-[#1a1408]"
-              onClick={() => setState((current) => dealHand(current, sized))}
-            >
-              Deal {sized.toLocaleString()}
+          </div>
+        )}
+
+        {state.phase === 'insurance' && (
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" className={`${button} ${BLUE}`} onClick={() => setState((s) => decideInsurance(s, true))}>
+              Insure for {formatChips(state.hands[0].bet / 2)}
             </button>
-          </>
+            <button type="button" className={`${button} ${GOLD}`} onClick={() => setState((s) => decideInsurance(s, false))}>
+              No insurance
+            </button>
+          </div>
         )}
 
         {state.phase === 'player' && (
           <div className="flex flex-wrap justify-center gap-2">
-            <button className={actionClass('danger')} onClick={() => setState(hit)}>
-              Hit
+            {ACTIONS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-keyshortcuts={item.hotkey}
+                disabled={!allowed.includes(item.id)}
+                className={`${button} ${item.tone}`}
+                onClick={() => play(item.id)}
+              >
+                {item.label}
+                <kbd className="ml-2 hidden font-sans text-xs font-semibold opacity-60 md:inline">{item.hotkey}</kbd>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {settled && !broke && (
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" className={`${button} ${PLAIN}`} onClick={() => setState(nextBet)}>
+              Change bet
             </button>
-            <button className={actionClass('secondary')} onClick={() => setState(stand)}>
-              Stand
-            </button>
-            {canDouble && (
-              <button className={actionClass('primary')} onClick={() => setState(doubleDown)}>
-                Double
+            {bet >= MIN_BET && (
+              <button type="button" className={`${button} ${GOLD}`} onClick={deal}>
+                Deal again for {formatChips(bet)}
               </button>
             )}
           </div>
         )}
-
-        {state.phase === 'dealer' && (
-          <p className="m-0 text-sm font-semibold tracking-[0.08em] text-[#a89b86] uppercase">Dealer is playing</p>
-        )}
-
-        {state.phase === 'settled' && (
-          <button
-            className="cursor-pointer rounded-xl bg-[linear-gradient(180deg,#f0d78c,#c9a227)] px-6 py-2 text-sm font-extrabold text-[#1a1408]"
-            onClick={() => setState(state.bankroll > 0 ? nextBet : createBjState)}
-          >
-            {state.bankroll > 0 ? 'Next hand' : 'New shoe'}
-          </button>
-        )}
-
-        {state.phase === 'betting' && state.bankroll <= 0 && (
-          <button
-            className="cursor-pointer rounded-xl bg-[linear-gradient(180deg,#f0d78c,#c9a227)] px-6 py-2 text-sm font-extrabold text-[#1a1408]"
-            onClick={() => setState(createBjState())}
-          >
-            New shoe
-          </button>
-        )}
       </section>
-
-      {state.phase === 'settled' && state.outcome && (
-        <div
-          className="pointer-events-none absolute top-1/2 left-1/2 z-20 w-[min(360px,86%)] animate-win rounded-[18px] border border-[#e4c36a]/65 bg-[rgba(8,10,14,0.92)] px-5 py-4 text-center shadow-[0_22px_50px_rgba(0,0,0,0.5)]"
-          role="status"
-        >
-          <p className="m-0 text-[0.64rem] font-bold tracking-[0.14em] text-[#a89b86] uppercase">Result</p>
-          <h2 className="mt-1 font-display text-5xl leading-none font-bold text-[#f0d78c]">{outcomeTitle(state.outcome)}</h2>
-          <p className="mt-2 text-sm text-[#e7dcc8]">{state.message}</p>
-          <p className={`mt-2 text-lg font-extrabold tabular-nums ${chipClass(state.outcome)}`}>{chipLine(state)}</p>
-        </div>
-      )}
     </div>
   );
 }
 
-function HandRow({
-  label,
-  total,
-  hiddenHole = false,
-  children,
-}: {
-  label: string;
-  total: number | null;
-  hiddenHole?: boolean;
-  children: React.ReactNode;
-}) {
+const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]';
+const button = `min-h-11 cursor-pointer rounded-xl px-5 text-[0.95rem] font-extrabold transition enabled:hover:brightness-110 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-30 ${focus}`;
+
+/** House rules printed on the felt, curved like a real table. */
+function TableRules() {
+  return (
+    <svg viewBox="100 24 400 92" className="w-[min(460px,100%)] fill-[#f0d78c]" role="img" aria-label="Blackjack pays 3 to 2. Dealer stands on all 17s. Insurance pays 2 to 1.">
+      <defs>
+        <path id="bj-arc-top" d="M20 22 Q300 92 580 22" />
+        <path id="bj-arc-bottom" d="M20 54 Q300 124 580 54" />
+      </defs>
+      <text className="font-display text-[34px] font-bold" textAnchor="middle">
+        <textPath href="#bj-arc-top" startOffset="50%">
+          Blackjack pays 3 to 2
+        </textPath>
+      </text>
+      <text className="text-[17px] font-semibold opacity-75" textAnchor="middle">
+        <textPath href="#bj-arc-bottom" startOffset="50%">
+          Dealer stands on all 17s · Insurance pays 2 to 1
+        </textPath>
+      </text>
+    </svg>
+  );
+}
+
+function Result({ state }: { state: BjState }) {
+  const { net } = state;
+  const single = state.hands.length === 1 ? state.hands[0].outcome : null;
+  let title = net > 0 ? 'You win' : net < 0 ? 'Dealer wins' : 'Push';
+  if (single === 'blackjack') title = 'Blackjack';
+  if (single === 'surrender') title = 'Surrendered';
+  const tone = net > 0 ? 'text-[#a7f3c3]' : net < 0 ? 'text-[#ffc2c2]' : 'text-[#f7f2e8]';
+  return (
+    <div className="flex animate-status flex-wrap items-baseline justify-center gap-x-4 rounded-2xl bg-black/45 px-6 py-2">
+      <h2 className="m-0 font-display text-4xl leading-tight font-bold text-[#f0d78c]">{title}</h2>
+      <p className={`m-0 text-2xl font-extrabold tabular-nums ${tone}`}>
+        {net > 0 ? '+' : net < 0 ? '−' : ''}
+        {formatChips(Math.abs(net))}
+      </p>
+    </div>
+  );
+}
+
+function EmptyCards() {
+  return (
+    <div className="bj-cards flex gap-2" data-hands={1} aria-hidden>
+      {[0, 1].map((slot) => (
+        <span key={slot} className="h-[100px] w-[72px] rounded-lg border-[1.5px] border-dashed border-[#f0d78c]/30" />
+      ))}
+    </div>
+  );
+}
+
+function BetSpot({ amount }: { amount: number }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="flex min-h-4 items-center justify-center gap-2">{children}</div>
-      <div className="rounded-full bg-black/40 px-3 py-1 text-xs font-bold tracking-wide text-[#f7f2e8] uppercase">
-        {label}
-        {total !== null && (
-          <span className="ml-2 text-[#f0d78c] tabular-nums">{hiddenHole ? `${total}+` : total}</span>
-        )}
+      <div className="grid size-[104px] place-items-center rounded-full border-2 border-[#f0d78c]/55 bg-black/15">
+        {amount > 0 ? <ChipStack amount={amount} size={52} /> : <span className="text-sm font-semibold text-[#f0d78c]/80">Bet</span>}
       </div>
+      <strong className="text-lg text-[#f0d78c] tabular-nums">{formatChips(amount)}</strong>
     </div>
   );
-}
-
-function chipLine(state: BjState) {
-  const net = state.payout - state.bet;
-  if (net > 0) return `+${net.toLocaleString()}`;
-  if (net < 0) return net.toLocaleString();
-  return '+0';
-}
-
-function chipClass(outcome: NonNullable<BjState['outcome']>) {
-  if (outcome === 'win' || outcome === 'blackjack') return 'text-[#86efac]';
-  if (outcome === 'push') return 'text-[#f0d78c]';
-  return 'text-[#f0a8a8]';
-}
-
-function outcomeTitle(outcome: NonNullable<BjState['outcome']>) {
-  if (outcome === 'blackjack') return 'Blackjack';
-  if (outcome === 'win') return 'You win';
-  if (outcome === 'push') return 'Push';
-  if (outcome === 'bust') return 'Bust';
-  return 'Dealer wins';
-}
-
-function actionClass(kind: 'danger' | 'secondary' | 'primary') {
-  const base = 'cursor-pointer rounded-xl px-5 py-2 text-sm font-extrabold';
-  if (kind === 'danger') return `${base} bg-[linear-gradient(180deg,#9a3d3d,#6e2424)] text-white`;
-  if (kind === 'primary') return `${base} bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408]`;
-  return `${base} bg-[linear-gradient(180deg,#3c516e,#24344c)] text-[#f4f7fb]`;
 }

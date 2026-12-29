@@ -38,6 +38,12 @@ export interface TableAction {
   kind: 'fold' | 'check' | 'call' | 'bet' | 'raise';
   /** This player's bet on the street after the action. */
   to: number;
+  /** Chips this action added. */
+  paid: number;
+  /** Chips needed to call before the action. */
+  facing: number;
+  /** Pot before the action. */
+  pot: number;
 }
 
 export interface GameState {

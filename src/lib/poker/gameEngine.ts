@@ -163,7 +163,11 @@ export function startNewHand(prev: GameState): GameState {
     }
   }
 
-  const sbIdx = nextOccupied(players, dealerIndex, (p) => p.chips > 0 && !p.isFolded);
+  // Heads-up the button posts the small blind and acts first preflop.
+  const sbIdx =
+    withChips.length === 2
+      ? dealerIndex
+      : nextOccupied(players, dealerIndex, (p) => p.chips > 0 && !p.isFolded);
   const bbIdx = nextOccupied(players, sbIdx, (p) => p.chips > 0 && !p.isFolded);
 
   let pot = 0;
@@ -356,7 +360,15 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
     waitingForHuman: false,
     history: [
       ...(state.history ?? []),
-      { playerId: me.id, street: state.street, kind, to: me.betThisStreet },
+      {
+        playerId: me.id,
+        street: state.street,
+        kind,
+        to: me.betThisStreet,
+        paid: me.betThisStreet - beforeBet,
+        facing: Math.max(0, state.currentBet - beforeBet),
+        pot: state.pot,
+      },
     ],
   };
 
