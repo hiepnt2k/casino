@@ -12,7 +12,7 @@ interface Props {
 
 export function CardView({ card, faceDown = false, small = false, tiny = false, delay = 0 }: Props) {
   const size = tiny
-    ? 'h-[50px] w-[36px] rounded-[5px]'
+    ? 'h-[56px] w-[40px] rounded-[5px]'
     : small
       ? 'h-[74px] w-[52px] rounded-md'
       : 'board-card h-[100px] w-[72px] rounded-lg';
@@ -47,16 +47,16 @@ export function CardView({ card, faceDown = false, small = false, tiny = false, 
       className={`${size} relative shrink-0 border border-black/15 bg-[linear-gradient(180deg,rgba(255,255,255,0.55),transparent_28%),linear-gradient(165deg,#fffdf8_0%,#f3ecdf_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_10px_18px_rgba(0,0,0,0.35)] animate-deal ${red ? 'text-[#c81e3a]' : 'text-[#1c1915]'}`}
       style={motion}
     >
-      <span className={`absolute flex flex-col items-center leading-none not-italic ${tiny ? 'top-0.5 left-0.5' : 'top-1 left-1.5'}`}>
-        <b className={tiny ? 'text-[0.58rem]' : small ? 'text-[0.72rem]' : 'text-[1.05rem]'}>{label}</b>
-        <i className={`not-italic ${tiny ? 'text-[0.5rem]' : small ? 'text-[0.62rem]' : 'text-[0.78rem]'}`}>{suit}</i>
+      <span className={`absolute flex flex-col items-center leading-none not-italic ${tiny ? 'top-1 left-1' : 'top-1 left-1.5'}`}>
+        <b className={tiny ? 'text-[0.95rem]' : small ? 'text-[0.72rem]' : 'text-[1.05rem]'}>{label}</b>
+        <i className={`not-italic ${tiny ? 'text-[0.85rem]' : small ? 'text-[0.62rem]' : 'text-[0.78rem]'}`}>{suit}</i>
       </span>
       <span
-        className={`absolute inset-0 grid place-items-center leading-none ${tiny ? 'text-sm' : small ? 'text-lg' : 'text-[2rem]'}`}
+        className={`absolute inset-0 grid place-items-center leading-none ${tiny ? 'hidden' : small ? 'text-lg' : 'text-[2rem]'}`}
       >
         {suit}
       </span>
-      <span className={`absolute flex rotate-180 flex-col items-center leading-none ${tiny ? 'right-0.5 bottom-0.5' : 'right-1.5 bottom-1'}`}>
+      <span className={`absolute flex rotate-180 flex-col items-center leading-none ${tiny ? 'hidden' : 'right-1.5 bottom-1'}`}>
         <b className={tiny ? 'text-[0.58rem]' : small ? 'text-[0.72rem]' : 'text-[1.05rem]'}>{label}</b>
         <i className={`not-italic ${tiny ? 'text-[0.5rem]' : small ? 'text-[0.62rem]' : 'text-[0.78rem]'}`}>{suit}</i>
       </span>

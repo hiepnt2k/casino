@@ -1,55 +1,53 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import type { GameState, Street } from '@/lib/poker/types';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import type { GameState } from '@/lib/poker/types';
 import { applyAction, createInitialState, resumeRunout, seatRole, startNewHand } from '@/lib/poker/gameEngine';
 import { decideBotAction } from '@/lib/poker/ai';
 import { formatMoney } from '@/lib/poker/format';
+import { evaluateHand } from '@/lib/poker/handEvaluator';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
 import { WinPopup } from './WinPopup';
 
-const SEAT_LAYOUT = [
-  { className: 'absolute bottom-2 left-1/2 z-[2] -translate-x-1/2', reverse: false, betBelow: false },
-  { className: 'absolute bottom-[15%] left-2 z-[2]', reverse: true, betBelow: false },
-  { className: 'absolute top-1/2 left-2 z-[2] -translate-y-1/2', reverse: true, betBelow: false },
-  { className: 'absolute top-[18%] left-2 z-[2]', reverse: true, betBelow: true },
-  { className: 'absolute top-2 left-[20%] z-[2]', reverse: true, betBelow: true },
-  { className: 'absolute top-2 right-[20%] z-[2]', reverse: false, betBelow: true },
-  { className: 'absolute top-[18%] right-2 z-[2]', reverse: false, betBelow: true },
-  { className: 'absolute top-1/2 right-2 z-[2] -translate-y-1/2', reverse: false, betBelow: false },
-  { className: 'absolute right-2 bottom-[20%] z-[2]', reverse: false, betBelow: false },
+type Point = [x: number, y: number];
+type WidePoint = [number | string, number];
+
+/** Seat and bet spots in percent of the table area, for wide and for tall screens. */
+// The seats beside the hero sit as far out as the corner panel allows (--near in globals.css).
+const NEAR_LEFT = 'calc(50% - var(--near))';
+const NEAR_RIGHT = 'calc(50% + var(--near))';
+const NEAR_LEFT_BET = 'calc(50% - var(--near) * 0.72)';
+const NEAR_RIGHT_BET = 'calc(50% + var(--near) * 0.72)';
+
+const SEATS: { wide: WidePoint; wideBet: WidePoint; tall: Point; tallBet: Point }[] = [
+  { wide: [50, 86], wideBet: [50, 69], tall: [50, 88], tallBet: [50, 75] },
+  { wide: [NEAR_LEFT, 87], wideBet: [NEAR_LEFT_BET, 69], tall: [16, 79], tallBet: [36, 68] },
+  { wide: [7, 54], wideBet: [19, 54], tall: [15, 59], tallBet: [38, 59] },
+  { wide: [10, 23], wideBet: [21, 32], tall: [15, 26], tallBet: [38, 25] },
+  { wide: [32, 9], wideBet: [36, 23], tall: [29, 8], tallBet: [36, 17.5] },
+  { wide: [68, 9], wideBet: [64, 23], tall: [71, 8], tallBet: [64, 17.5] },
+  { wide: [90, 23], wideBet: [79, 32], tall: [85, 26], tallBet: [62, 25] },
+  { wide: [93, 54], wideBet: [81, 54], tall: [85, 59], tallBet: [62, 59] },
+  { wide: [NEAR_RIGHT, 87], wideBet: [NEAR_RIGHT_BET, 69], tall: [84, 79], tallBet: [64, 68] },
 ];
 
-const STREET_STEPS: { id: Street; label: string }[] = [
-  { id: 'preflop', label: 'Preflop' },
-  { id: 'flop', label: 'Flop' },
-  { id: 'turn', label: 'Turn' },
-  { id: 'river', label: 'River' },
-];
-
-function streetRank(street: Street) {
-  if (street === 'showdown') return STREET_STEPS.length;
-  return STREET_STEPS.findIndex((step) => step.id === street);
+function spot(wide: WidePoint, tall: Point): CSSProperties {
+  return {
+    '--wide-x': typeof wide[0] === 'string' ? wide[0] : `${wide[0]}%`,
+    '--wide-y': `${wide[1]}%`,
+    '--tall-x': `${tall[0]}%`,
+    '--tall-y': `${tall[1]}%`,
+  } as CSSProperties;
 }
 
 export function GameTable() {
   const [state, setState] = useState<GameState>(() => createInitialState());
-  const [potPulse, setPotPulse] = useState(false);
   const turnKey = useRef(0);
-  const prevPot = useRef(state.pot);
-
-  useEffect(() => {
-    if (state.pot === prevPot.current) return;
-    const grew = state.pot > prevPot.current;
-    prevPot.current = state.pot;
-    if (!grew) return;
-    setPotPulse(true);
-    const t = window.setTimeout(() => setPotPulse(false), 420);
-    return () => window.clearTimeout(t);
-  }, [state.pot]);
+  const hero = state.players[0];
+  const heroWatching = hero.isFolded || hero.chips <= 0;
 
   useEffect(() => {
     if (state.isHandOver || state.waitingForHuman) return;
@@ -70,7 +68,8 @@ export function GameTable() {
     const bot = state.players[state.currentPlayerIndex];
     if (!bot || bot.isHuman || bot.isFolded || bot.isAllIn) return;
 
-    const delay = 1600 + Math.random() * 1400;
+    // Nobody wants to wait on a hand they already folded.
+    const delay = heroWatching ? 600 : 1100 + Math.random() * 900;
     const t = setTimeout(() => {
       setState((current) => {
         if (key !== turnKey.current) return current;
@@ -81,149 +80,172 @@ export function GameTable() {
       });
     }, delay);
     return () => clearTimeout(t);
-  }, [state]);
+  }, [state, heroWatching]);
 
-  const onDeal = () => setState((s) => startNewHand(s));
-  const onFold = () => setState((s) => applyAction(s, { type: 'fold' }));
-  const onCheck = () => setState((s) => applyAction(s, { type: 'check' }));
-  const onCall = () => setState((s) => applyAction(s, { type: 'call' }));
-  const onRaise = (amount: number) => setState((s) => applyAction(s, { type: 'raise', amount }));
+  const onDeal = useCallback(() => setState((s) => startNewHand(s)), []);
+  const onRestart = useCallback(() => setState(createInitialState()), []);
+  const onFold = useCallback(() => setState((s) => applyAction(s, { type: 'fold' })), []);
+  const onCheck = useCallback(() => setState((s) => applyAction(s, { type: 'check' })), []);
+  const onCall = useCallback(() => setState((s) => applyAction(s, { type: 'call' })), []);
+  const onRaise = useCallback(
+    (amount: number) => setState((s) => applyAction(s, { type: 'raise', amount })),
+    [],
+  );
 
-  const showdown = state.street === 'showdown' || state.isHandOver;
-  const winnerIds = new Set(state.winners.map((w) => w.playerId));
-  const rank = state.handNumber === 0 ? -1 : streetRank(state.street);
+  const started = state.handNumber > 0;
+  const showdown = state.isHandOver && started;
+  const winningCards = new Set(
+    showdown ? state.winners.flatMap((w) => w.cards ?? []).map((card) => `${card.rank}${card.suit}`) : [],
+  );
+  const nit = state.players.find((player) => player.id === state.nitId)?.name;
+  const heroHand =
+    hero.holeCards.length === 2 && !hero.isFolded && state.communityCards.length >= 3
+      ? evaluateHand([...hero.holeCards, ...state.communityCards]).name
+      : undefined;
 
   return (
-    <div className="relative flex h-dvh max-h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_70%_45%_at_50%_42%,rgba(36,92,58,0.28),transparent_70%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.45),transparent_50%),#090b10] text-[#f6f1e7]">
-      <header className="mx-auto mt-2 grid w-[min(1080px,calc(100%-24px))] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl border border-[rgba(255,244,214,0.08)] bg-[rgba(16,18,24,0.72)] px-3 py-2 backdrop-blur-md max-[760px]:grid-cols-1 max-[760px]:justify-items-center">
-        <div className="flex items-center gap-2.5">
+    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-[#090b10] text-[#f6f1e7]">
+      <header className="mx-auto flex w-full max-w-[1440px] shrink-0 items-center justify-between gap-3 px-4 py-2">
+        <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="grid size-[38px] place-items-center rounded-xl bg-[linear-gradient(160deg,#f0d78c,#b8892d)] text-xl text-[#1a1408] shadow-[0_6px_16px_rgba(201,162,39,0.25)]"
+            className="grid size-10 place-items-center rounded-xl bg-[linear-gradient(160deg,#f0d78c,#b8892d)] text-xl text-[#1a1408]"
             aria-label="Back to games"
           >
             ♠
           </Link>
-          <div>
-            <h1 className="font-display text-[1.55rem] leading-none font-bold tracking-wide">Poker Arena</h1>
-            <p className="mt-0.5 text-[0.72rem] tracking-[0.06em] text-[#a89b86] uppercase">
-              High Roller · Nit game
-            </p>
+          <h1 className="font-display text-[1.7rem] leading-none font-bold whitespace-nowrap max-sm:text-[1.4rem]">Poker Arena</h1>
+        </div>
+        <dl className="m-0 flex gap-5 text-sm max-sm:gap-3">
+          <Stat label="Hand" value={started ? state.handNumber : '—'} />
+          <Stat label="Blinds" value={`${formatMoney(state.smallBlind)}/${formatMoney(state.bigBlind)}`} />
+          <div className="max-sm:hidden">
+            <Stat label="Nit" value={nit ?? '—'} />
           </div>
-        </div>
-
-        <ol className="m-0 flex list-none gap-1.5 p-0" aria-label="Street">
-          {STREET_STEPS.map((step, index) => (
-            <li
-              key={step.id}
-              className={[
-                'min-w-[68px] rounded-full px-2 py-1.5 text-center text-[0.72rem] font-bold tracking-wide uppercase max-[760px]:min-w-0',
-                index === rank
-                  ? 'animate-street bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408]'
-                  : index < rank
-                    ? 'bg-white/5 text-[#d7ccb8]'
-                    : 'bg-white/5 text-[#8d8272]',
-              ].join(' ')}
-            >
-              {step.label}
-            </li>
-          ))}
-        </ol>
-
-        <div className="flex justify-end gap-4 text-[0.78rem] text-[#a89b86] max-[760px]:justify-center">
-          <span>
-            Hand <strong className="ml-1 text-[#f6f1e7] tabular-nums">{state.handNumber || '—'}</strong>
-          </span>
-          <span>
-            Blinds{' '}
-            <strong className="ml-1 text-[#f6f1e7] tabular-nums">
-              {formatMoney(state.smallBlind)}/{formatMoney(state.bigBlind)}
-            </strong>
-          </span>
-          <span>
-            Nit{' '}
-            <strong className="ml-1 text-[#f6f1e7]">
-              {state.players.find((player) => player.id === state.nitId)?.name ?? '—'}
-            </strong>
-          </span>
-        </div>
+        </dl>
       </header>
 
-      <main className="relative mx-auto my-1 min-h-0 w-[min(1080px,calc(100%-12px))] flex-1 [container-name:stage] [container-type:size]">
-        <div className="absolute top-[11%] right-[15%] bottom-[12%] left-[15%] rounded-[50%] border-[14px] border-[#5a3a22] bg-[radial-gradient(ellipse_at_50%_42%,rgba(255,255,255,0.1),transparent_36%),radial-gradient(ellipse_at_50%_55%,#1c9a5c_0%,#0d6a3e_48%,#084e2e_100%)] shadow-[inset_0_0_0_2px_rgba(228,195,106,0.45),inset_0_0_70px_rgba(0,0,0,0.38),0_0_0_8px_#2a1a10,0_22px_50px_rgba(0,0,0,0.45)] max-[760px]:right-[20%] max-[760px]:left-[20%] max-[760px]:border-8 after:pointer-events-none after:absolute after:inset-[18px] after:rounded-[50%] after:border after:border-[rgba(255,244,214,0.12)]">
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5">
-            <div className="flex gap-2">
-              {[0, 1, 2, 3, 4].map((i) => {
-                const card = state.communityCards[i];
-                return (
-                  <CardView
-                    key={card ? `${card.rank}${card.suit}` : `slot-${i}`}
-                    card={card ?? null}
-                    delay={i * 110}
-                  />
-                );
-              })}
-            </div>
+      <div className="poker-body relative flex min-h-0 flex-1 flex-col">
+        <main className="mx-auto min-h-0 w-full max-w-[1440px] flex-1 [container-name:stage] [container-type:size]">
+          <div className="relative h-full">
             <div
-              className={`flex items-center gap-2.5 rounded-full border border-[#e4c36a]/35 bg-[rgba(6,16,10,0.62)] py-1.5 pr-3.5 pl-2 text-[#f6f1e7] ${potPulse ? 'animate-pot' : ''}`}
-            >
-              <span className="relative h-[26px] w-[22px]" aria-hidden>
-                <i className="absolute bottom-0 left-0.5 size-[18px] rounded-full border-[1.5px] border-[#f4f1ea] bg-[radial-gradient(circle_at_50%_50%,transparent_0_4px,#1a1408_4.5px_5.5px,transparent_6px),repeating-conic-gradient(#f7f4ee_0_20deg,#1d4ed8_0_40deg)]" />
-                <i className="absolute bottom-1 left-0.5 size-[18px] rounded-full border-[1.5px] border-[#f4f1ea] bg-[radial-gradient(circle_at_50%_50%,transparent_0_4px,#1a1408_4.5px_5.5px,transparent_6px),repeating-conic-gradient(#f7f4ee_0_20deg,#b91c1c_0_40deg)]" />
-                <i className="absolute bottom-2 left-0.5 size-[18px] rounded-full border-[1.5px] border-[#f4f1ea] bg-[radial-gradient(circle_at_50%_50%,transparent_0_4px,#1a1408_4.5px_5.5px,transparent_6px),repeating-conic-gradient(#f7f4ee_0_20deg,#15803d_0_40deg)]" />
-              </span>
-              <div>
-                <span className="block text-[0.62rem] tracking-[0.12em] text-[#d7ccb8] uppercase">Pot</span>
-                <strong className="block text-[1.15rem] leading-tight text-[#f0d78c] tabular-nums">
+              aria-hidden
+              className="poker-felt absolute rounded-full border-[12px] border-[#4d3220] bg-[radial-gradient(ellipse_at_50%_45%,#178a52_0%,#0d6a3e_50%,#07452a_100%)] shadow-[inset_0_0_0_2px_rgba(228,195,106,0.4),inset_0_0_60px_rgba(0,0,0,0.35),0_18px_40px_rgba(0,0,0,0.4)] after:absolute after:inset-3 after:rounded-full after:border after:border-[#f0d78c]/15"
+            />
+
+            {!showdown && (
+              <div className="poker-pot absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/40 px-4 py-1 whitespace-nowrap">
+                <span className="mr-2 text-sm font-semibold text-[#cbbf9f]">Pot</span>
+                <strong key={state.pot} className="inline-block animate-pot text-lg text-[#f0d78c] tabular-nums">
                   {formatMoney(state.pot)}
                 </strong>
               </div>
+            )}
+
+            <div className="poker-board absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1.5 sm:gap-2">
+              {[0, 1, 2, 3, 4].map((i) => {
+                const card = state.communityCards[i];
+                const id = card && `${card.rank}${card.suit}`;
+                const wins = id !== undefined && winningCards.has(id);
+                const dim = winningCards.size > 0 && !wins;
+                return (
+                  <div
+                    key={id ?? `slot-${i}`}
+                    className={`rounded-lg transition duration-300 ${wins ? '-translate-y-1.5 ring-[3px] ring-[#f0d78c]' : ''} ${dim ? 'brightness-[0.55]' : ''}`}
+                  >
+                    <CardView card={card ?? null} delay={i < 3 ? i * 110 : 0} />
+                  </div>
+                );
+              })}
             </div>
-            {state.handNumber > 0 && (
-              <p className="m-0 line-clamp-2 max-w-[280px] text-center text-[0.72rem] leading-snug text-[#d7ccb8]">
+
+            {!showdown && (
+              <p
+                className="poker-message absolute left-1/2 m-0 line-clamp-3 -translate-x-1/2 text-center font-semibold text-[#e7dcc8]"
+                role="status"
+                aria-live="polite"
+              >
                 {state.lastAction}
               </p>
             )}
+
+            {showdown && (
+              <div className="poker-result absolute left-1/2 z-[4] -translate-x-1/2">
+                <WinPopup winners={state.winners} players={state.players} />
+              </div>
+            )}
+
+            {state.players.map((player, i) => {
+              const seat = SEATS[i];
+              if (!seat) return null;
+              const winner = showdown ? state.winners.find((w) => w.playerId === player.id) : undefined;
+              const revealed = (state.isHandOver || state.runout) && !player.isFolded && started;
+              const lastAction = state.isHandOver
+                ? undefined
+                : state.history.findLast((a) => a.playerId === player.id && a.street === state.street);
+              return (
+                <div key={player.id} className="contents">
+                  <div
+                    className={`poker-spot ${player.isHuman ? 'is-hero z-[3]' : 'z-[2]'}`}
+                    style={spot(seat.wide, seat.tall)}
+                  >
+                    <PlayerSeat
+                      player={player}
+                      role={seatRole(state, i)}
+                      isActive={!state.isHandOver && !state.runout && state.currentPlayerIndex === i}
+                      showCards={player.isHuman || revealed}
+                      isWinner={winner !== undefined}
+                      winAmount={winner?.amount ?? 0}
+                      isNit={state.nitId === player.id}
+                      lastAction={lastAction?.kind ?? null}
+                      handName={player.isHuman && !showdown ? heroHand : undefined}
+                    />
+                  </div>
+                  {player.betThisStreet > 0 && !state.isHandOver && (
+                    <div className="poker-spot z-[1]" style={spot(seat.wideBet, seat.tallBet)}>
+                      <BetChips key={player.betThisStreet} amount={player.betThisStreet} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </div>
+        </main>
 
-        {state.players.map((player, i) => {
-          const pos = SEAT_LAYOUT[i];
-          if (!pos) return null;
-          const showCards =
-            player.isHuman || ((showdown || state.runout) && !player.isFolded && state.handNumber > 0);
-          const isActive = !state.isHandOver && state.currentPlayerIndex === i;
-          return (
-            <div key={player.id} className={pos.className}>
-              <PlayerSeat
-                player={player}
-                role={seatRole(state, i)}
-                isActive={isActive}
-                showCards={showCards}
-                isWinner={winnerIds.has(player.id) && state.isHandOver}
-                winAmount={state.winners.find((winner) => winner.playerId === player.id)?.amount ?? 0}
-                isThinking={isActive && !player.isHuman}
-                isNit={state.nitId === player.id}
-                reverse={pos.reverse}
-                betBelow={pos.betBelow}
-              />
-            </div>
-          );
-        })}
+        <ActionPanel
+          state={state}
+          onFold={onFold}
+          onCheck={onCheck}
+          onCall={onCall}
+          onRaise={onRaise}
+          onDeal={onDeal}
+          onRestart={onRestart}
+        />
+      </div>
+    </div>
+  );
+}
 
-        {state.isHandOver && state.handNumber > 0 && (
-          <WinPopup winners={state.winners} players={state.players} />
-        )}
-      </main>
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="flex items-baseline gap-1.5">
+      <dt className="text-[#a89b86]">{label}</dt>
+      <dd className="m-0 font-bold tabular-nums">{value}</dd>
+    </div>
+  );
+}
 
-      <ActionPanel
-        state={state}
-        onFold={onFold}
-        onCheck={onCheck}
-        onCall={onCall}
-        onRaise={onRaise}
-        onDeal={onDeal}
-      />
+function BetChips({ amount }: { amount: number }) {
+  return (
+    <div className="poker-bet flex animate-status items-center gap-1.5 rounded-full bg-black/45 py-0.5 pr-2.5 pl-0.5 text-[0.8rem] font-bold text-[#f7f2e8] tabular-nums">
+      <span
+        aria-hidden
+        className="grid size-5 place-items-center rounded-full"
+        style={{ background: 'repeating-conic-gradient(from -11deg, #f4efe3 0 22deg, #b3262e 0 60deg)' }}
+      >
+        <span className="size-3 rounded-full bg-[#b3262e]" />
+      </span>
+      {formatMoney(amount)}
     </div>
   );
 }

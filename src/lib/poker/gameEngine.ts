@@ -107,7 +107,7 @@ export function createInitialState(): GameState {
     blindLevel: 0,
     handNumber: 0,
     winners: [],
-    lastAction: 'High Roller table. $10,000 buy-in. Nit game: the tightest player pays one big blind to each opponent when they finally play. Press Deal to start.',
+    lastAction: 'Nit game: the tightest player pays one big blind to each opponent when they finally play. Press Deal to start.',
     isHandOver: true,
     waitingForHuman: false,
     runout: false,
@@ -564,6 +564,7 @@ function showdown(state: GameState): GameState {
   let remainingPotDesc = '';
 
   let prevLevel = 0;
+  let refunded = 0;
   for (const level of levels) {
     const layerAmount = level - prevLevel;
     const eligibleIds = contributions.filter((c) => c.paid >= level).map((c) => c.id);
@@ -574,6 +575,15 @@ function showdown(state: GameState): GameState {
 
     const eligibleEvals = evaluated.filter((e) => eligibleIds.includes(e.player.id));
     if (eligibleEvals.length === 0 || potLayer <= 0) {
+      prevLevel = level;
+      continue;
+    }
+
+    // Chips nobody matched go back to the bettor. That is not a pot won.
+    if (payers === 1) {
+      const pi = players.findIndex((p) => p.id === eligibleIds[0]);
+      players[pi] = { ...players[pi], chips: players[pi].chips + potLayer };
+      refunded += potLayer;
       prevLevel = level;
       continue;
     }
@@ -603,7 +613,7 @@ function showdown(state: GameState): GameState {
   }
 
   // Any chips that weren't distributed (rounding) — shouldn't happen often
-  const distributed = winners.reduce((s, w) => s + w.amount, 0);
+  const distributed = refunded + winners.reduce((s, w) => s + w.amount, 0);
   if (distributed < state.pot && winners.length > 0) {
     const pi = players.findIndex((p) => p.id === winners[0].playerId);
     players[pi] = { ...players[pi], chips: players[pi].chips + (state.pot - distributed) };
