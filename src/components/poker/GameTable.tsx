@@ -97,6 +97,9 @@ export function GameTable() {
   const winningCards = new Set(
     showdown ? state.winners.flatMap((w) => w.cards ?? []).map((card) => `${card.rank}${card.suit}`) : [],
   );
+  const canDeal = hero.chips > 0 && state.players.filter((p) => p.chips > 0).length >= 2;
+  let dealLabel = started ? 'Next hand' : 'Deal cards';
+  if (!canDeal) dealLabel = hero.chips > 0 ? 'You won! New game' : 'Out of chips. New game';
   const nit = state.players.find((player) => player.id === state.nitId)?.name;
   const heroHand =
     hero.holeCards.length === 2 && !hero.isFolded && state.communityCards.length >= 3
@@ -175,6 +178,16 @@ export function GameTable() {
               </div>
             )}
 
+            {state.isHandOver && (
+              <button
+                type="button"
+                className={`poker-start ${started ? 'is-next' : ''} absolute z-[4] min-h-12 cursor-pointer rounded-xl bg-[linear-gradient(180deg,#f0d78c,#c9a227)] px-5 font-extrabold whitespace-nowrap text-[#1a1408] shadow-[0_8px_20px_rgba(0,0,0,0.35)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]`}
+                onClick={canDeal ? onDeal : onRestart}
+              >
+                {dealLabel}
+              </button>
+            )}
+
             {state.players.map((player, i) => {
               const seat = SEATS[i];
               if (!seat) return null;
@@ -218,8 +231,6 @@ export function GameTable() {
           onCheck={onCheck}
           onCall={onCall}
           onRaise={onRaise}
-          onDeal={onDeal}
-          onRestart={onRestart}
         />
       </div>
     </div>

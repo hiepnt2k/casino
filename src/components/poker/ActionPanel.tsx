@@ -11,8 +11,6 @@ interface Props {
   onCheck: () => void;
   onCall: () => void;
   onRaise: (amount: number) => void;
-  onDeal: () => void;
-  onRestart: () => void;
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -25,7 +23,7 @@ const RED = 'bg-[linear-gradient(180deg,#9a3d3d,#6e2424)] text-white';
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]';
 const button = `min-h-11 cursor-pointer rounded-xl px-2.5 text-[0.9rem] font-extrabold whitespace-nowrap tabular-nums transition hover:brightness-110 active:translate-y-px ${focus}`;
 
-export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal, onRestart }: Props) {
+export function ActionPanel({ state, onFold, onCheck, onCall, onRaise }: Props) {
   const me = state.players.find((p) => p.isHuman)!;
   const showActions = state.waitingForHuman && !state.isHandOver;
   const callAmt = showActions ? getCallAmount(state) : 0;
@@ -69,8 +67,6 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal, o
     return () => window.removeEventListener('keydown', onKey);
   }, [showActions, canCheck, canRaise, sized, onFold, onCheck, onCall, onRaise]);
 
-  const canDeal = me.chips > 0 && state.players.filter((p) => p.chips > 0).length >= 2;
-
   // Opens on mouse hover or keyboard focus. Touch has no hover, so a tap keeps it open.
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -90,8 +86,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal, o
   };
 
   let cue = 'Waiting';
-  if (state.isHandOver) cue = !canDeal ? 'New game' : state.handNumber === 0 ? 'Deal' : 'Next hand';
-  else if (canCheck) cue = 'Check';
+  if (canCheck) cue = 'Check';
   else if (showActions) cue = callAmt >= me.chips ? 'All-in' : `Call ${formatMoney(callAmt)}`;
 
   const raiseTotal = me.betThisStreet + sized;
@@ -105,7 +100,8 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal, o
   return (
     <section
       aria-label="Your actions"
-      className="poker-dock z-10"
+      // Between hands the table shows its own button. Keep the space so nothing jumps.
+      className={`poker-dock z-10 ${state.isHandOver ? 'invisible' : ''}`}
     >
       <div
         className={`poker-tray flex flex-col items-end gap-2 ${open ? '' : 'pointer-events-none'}`}
@@ -123,19 +119,8 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise, onDeal, o
           inert={!open}
           className={`poker-controls flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#e4c36a]/45 bg-[#12151b] p-2.5 shadow-[0_18px_40px_rgba(0,0,0,0.5)] transition duration-200 ${open ? '' : 'translate-y-3 opacity-0'}`}
         >
-          {state.isHandOver && !canDeal && (
-            <p className="m-0 text-sm font-semibold text-[#e7dcc8]">
-              {me.chips > 0 ? 'You cleaned the table.' : 'You are out of chips.'}
-            </p>
-          )}
-          {!showActions && !state.isHandOver && (
+          {!showActions && (
             <p className="m-0 px-3 py-2.5 text-sm font-semibold text-[#a89b86]">Waiting for the table</p>
-          )}
-
-          {state.isHandOver && (
-            <button type="button" className={`${button} ${GOLD} min-w-[180px]`} onClick={canDeal ? onDeal : onRestart}>
-              {!canDeal ? 'Start a new game' : state.handNumber === 0 ? 'Deal cards' : 'Next hand'}
-            </button>
           )}
 
           {canRaise && sliderMax > sliderMin && (

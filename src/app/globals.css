@@ -82,6 +82,19 @@
   top: 55%;
 }
 
+.poker-start {
+  top: 68%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* After a hand it sits beside the result, clear of the hero cards. */
+.poker-start.is-next {
+  top: calc(55% + 12px);
+  left: calc(50% + 120px);
+  transform: none;
+}
+
 .poker-message {
   top: 55%;
   width: 340px;
@@ -163,11 +176,6 @@
     top: 53%;
   }
 
-  .poker-message {
-    width: 164px;
-    font-size: 0.8rem;
-  }
-
   .poker-board .board-card {
     width: 52px;
     height: 73px;
@@ -205,7 +213,7 @@
   }
 
   .poker-result {
-    top: 15%;
+    top: 9%;
     zoom: 0.75;
   }
 
@@ -248,6 +256,14 @@
     max-width: 640px;
     margin: 0 auto;
     padding: 42px 16px 12px;
+  }
+
+  /* Uses the strip, which is empty between hands. */
+  .poker-start,
+  .poker-start.is-next {
+    top: calc(100% + 60px);
+    left: 50%;
+    transform: translateX(-50%);
   }
 
   /* Sits in the gap between the table and the strip. */
@@ -306,6 +322,12 @@
     width: auto;
     min-height: 0;
     padding: 6px;
+  }
+
+  .poker-start,
+  .poker-start.is-next {
+    top: 45%;
+    left: calc(100% + 119px);
   }
 
   /* Above the controls, in the column beside the table. */
