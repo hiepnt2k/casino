@@ -11,6 +11,7 @@ import { betsOf, useRouletteStore } from '@/stores/rouletteStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { CHIP_VALUES, Chip, formatChips } from '../blackjack/Chip';
 import { OutOfMoney } from '../OutOfMoney';
+import { RulesButton } from '../rules/RulesButton';
 import { GOLD, PLAIN, button, focus } from '../tableButtons';
 import { BetBoard } from './BetBoard';
 import { Wheel } from './Wheel';
@@ -80,10 +81,13 @@ export function RouletteTable() {
           </Link>
           <h1 className="font-display text-[1.7rem] leading-none font-bold">Roulette</h1>
         </div>
-        <dl className="m-0 flex items-baseline gap-2">
-          <dt className="text-sm text-[#a89b86]">Balance</dt>
-          <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</dd>
-        </dl>
+        <div className="flex items-center gap-3">
+          <dl className="m-0 flex items-baseline gap-2">
+            <dt className="text-sm text-[#a89b86] max-[400px]:sr-only">Balance</dt>
+            <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</dd>
+          </dl>
+          <RulesButton game="roulette" />
+        </div>
       </header>
 
       <History numbers={game.history} />

@@ -9,6 +9,7 @@ import { evaluateHand } from '@/lib/poker/handEvaluator';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePokerStore } from '@/stores/pokerStore';
 import { useWalletStore } from '@/stores/walletStore';
+import { RulesButton } from '../rules/RulesButton';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
@@ -191,7 +192,10 @@ export function GameTable() {
               <Stat label="Nit" value={nit ?? '—'} />
             </div>
           </dl>
-          <PrizeLadder state={state} onRestart={onRestart} />
+          <div className="flex items-center gap-3">
+            <PrizeLadder state={state} onRestart={onRestart} />
+            <RulesButton game="poker" />
+          </div>
         </div>
       </header>
 

@@ -9,6 +9,7 @@ import { BETS, playableBet } from '@/lib/slots/engine';
 import { useSlotsStore } from '@/stores/slotsStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { OutOfMoney } from '../OutOfMoney';
+import { RulesButton } from '../rules/RulesButton';
 import { Cabinet } from './Cabinet';
 import { PayTable } from './PayTable';
 import { SPIN_MS } from './Reels';
@@ -84,7 +85,10 @@ export function SlotMachine() {
           </Link>
           <h1 className="font-display text-[1.7rem] leading-none font-bold">Slots</h1>
         </div>
-        <PayTable bet={bet || game.bet} />
+        <div className="flex items-center gap-3">
+          <PayTable bet={bet || game.bet} />
+          <RulesButton game="slots" />
+        </div>
       </header>
 
       <div className="slots-body flex min-h-0 flex-1 flex-col">

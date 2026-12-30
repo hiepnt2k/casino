@@ -13,6 +13,7 @@ import { formatMoney } from '@/lib/poker/format';
 import { useBlackjackStore } from '@/stores/blackjackStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { OutOfMoney } from '../OutOfMoney';
+import { RulesButton } from '../rules/RulesButton';
 import { BLUE, GOLD, PLAIN, RED, button, focus } from '../tableButtons';
 import { CHIP_VALUES, Chip, ChipStack, formatChips } from './Chip';
 import { DealerHand, PlayerHand } from './HandView';
@@ -72,10 +73,13 @@ export function BlackjackTable() {
           </Link>
           <h1 className="font-display text-[1.7rem] leading-none font-bold">Blackjack</h1>
         </div>
-        <dl className="m-0 flex items-baseline gap-2">
-          <dt className="text-sm text-[#a89b86]">Balance</dt>
-          <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</dd>
-        </dl>
+        <div className="flex items-center gap-3">
+          <dl className="m-0 flex items-baseline gap-2">
+            <dt className="text-sm text-[#a89b86] max-[400px]:sr-only">Balance</dt>
+            <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</dd>
+          </dl>
+          <RulesButton game="blackjack" />
+        </div>
       </header>
 
       <main className="mx-auto min-h-0 w-full max-w-[1120px] flex-1 px-2 sm:px-4">

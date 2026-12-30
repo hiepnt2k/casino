@@ -10,7 +10,7 @@ import { emptyReads, noteAction } from './reads';
 export const BUY_IN = 10_000;
 const STARTING_CHIPS = BUY_IN;
 /** Blinds go up one level every this many hands. */
-const HANDS_PER_LEVEL = 20;
+export const HANDS_PER_LEVEL = 20;
 
 const BLIND_LEVELS: ReadonlyArray<readonly [number, number]> = [
   [100, 200],
