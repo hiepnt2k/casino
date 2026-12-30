@@ -99,6 +99,21 @@ export function GameTable() {
     showdown ? state.winners.flatMap((w) => w.cards ?? []).map((card) => `${card.rank}${card.suit}`) : [],
   );
   const canDeal = hero.chips > 0 && state.players.filter((p) => p.chips > 0).length >= 2;
+  const dealReady = state.isHandOver && canDeal;
+  useEffect(() => {
+    if (!dealReady) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      // A focused button or link already answers to these keys itself.
+      if (event.target instanceof Element && event.target.closest('button, a, summary, input')) return;
+      event.preventDefault();
+      onDeal();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dealReady, onDeal]);
+
   const levelIn = handsToNextLevel(state);
   const heroFinish = state.finishes.find((f) => f.playerId === hero.id);
   let dealLabel = started ? 'Next hand' : 'Deal cards';
@@ -197,6 +212,7 @@ export function GameTable() {
               <button
                 type="button"
                 className={`poker-start ${started ? 'is-next' : ''} absolute z-[4] min-h-12 cursor-pointer rounded-xl bg-[linear-gradient(180deg,#f0d78c,#c9a227)] px-5 font-extrabold whitespace-nowrap text-[#1a1408] shadow-[0_8px_20px_rgba(0,0,0,0.35)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]`}
+                aria-keyshortcuts={canDeal ? 'Space Enter' : undefined}
                 onClick={canDeal ? onDeal : onRestart}
               >
                 {dealLabel}
