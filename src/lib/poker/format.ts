@@ -1,4 +1,14 @@
-/** Cash shown on the high-roller table. */
+/** Tournament chips: stacks, bets, blinds and pots. */
+export function formatChips(amount: number): string {
+  return Math.trunc(amount).toLocaleString('en-US');
+}
+
+/** Prize money. */
 export function formatMoney(amount: number): string {
-  return `$${Math.trunc(amount).toLocaleString('en-US')}`;
+  return `$${formatChips(amount)}`;
+}
+
+/** 1st, 2nd, 3rd, 4th... */
+export function formatPlace(place: number): string {
+  return `${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'}`;
 }

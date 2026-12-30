@@ -48,6 +48,12 @@ export interface TableAction {
   pot: number;
 }
 
+export interface Finish {
+  playerId: number;
+  place: number;
+  prize: number;
+}
+
 export interface GameState {
   players: Player[];
   communityCards: Card[];
@@ -61,7 +67,7 @@ export interface GameState {
   minRaise: number;
   smallBlind: number;
   bigBlind: number;
-  /** Index into the high-roller blind ladder. Rises once per player who busts. */
+  /** Index into the high-roller blind ladder. Rises every fixed number of hands. */
   blindLevel: number;
   handNumber: number;
   winners: { playerId: number; amount: number; handName?: string; cards?: Card[] }[];
@@ -78,6 +84,10 @@ export interface GameState {
   reads: Reads;
   /** Same, including the hand in progress. Becomes `reads` on the next deal. */
   notes: Reads;
+  /** Prize money by place, first place first. */
+  prizes: readonly number[];
+  /** Players already out, plus the champion once the game ends. */
+  finishes: Finish[];
 }
 
 export const RANK_VALUES: Record<Rank, number> = {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { formatMoney } from '@/lib/poker/format';
+import { formatChips } from '@/lib/poker/format';
 import type { GameState } from '@/lib/poker/types';
 import { getCallAmount, getMinRaiseTotal, humanCanCheck } from '@/lib/poker/gameEngine';
 
@@ -87,15 +87,15 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise }: Props) 
 
   let cue = 'Waiting';
   if (canCheck) cue = 'Check';
-  else if (showActions) cue = callAmt >= me.chips ? 'All-in' : `Call ${formatMoney(callAmt)}`;
+  else if (showActions) cue = callAmt >= me.chips ? 'All-in' : `Call ${formatChips(callAmt)}`;
 
   const raiseTotal = me.betThisStreet + sized;
   const raiseLabel =
     sized >= me.chips
-      ? `All-in ${formatMoney(me.chips)}`
+      ? `All-in ${formatChips(me.chips)}`
       : state.currentBet === 0
-        ? `Bet ${formatMoney(sized)}`
-        : `Raise to ${formatMoney(raiseTotal)}`;
+        ? `Bet ${formatChips(sized)}`
+        : `Raise to ${formatChips(raiseTotal)}`;
 
   return (
     <section
@@ -143,7 +143,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise }: Props) 
               </div>
               <input
                 aria-label="Bet size"
-                aria-valuetext={formatMoney(raiseTotal)}
+                aria-valuetext={formatChips(raiseTotal)}
                 className="h-6 w-full max-w-[300px] min-w-0 cursor-pointer accent-[#e4c36a]"
                 type="range"
                 min={sliderMin}
@@ -166,7 +166,7 @@ export function ActionPanel({ state, onFold, onCheck, onCall, onRaise }: Props) 
                 Fold
               </button>
               <button type="button" aria-keyshortcuts="C" title="C" className={`${button} ${BLUE} flex-1`} onClick={canCheck ? onCheck : onCall}>
-                {canCheck ? 'Check' : callAmt >= me.chips ? `All-in ${formatMoney(callAmt)}` : `Call ${formatMoney(callAmt)}`}
+                {canCheck ? 'Check' : callAmt >= me.chips ? `All-in ${formatChips(callAmt)}` : `Call ${formatChips(callAmt)}`}
               </button>
               {canRaise && (
                 <button type="button" aria-keyshortcuts="R" title="R" className={`${button} ${GOLD} flex-[1.4]`} onClick={() => onRaise(sized)}>

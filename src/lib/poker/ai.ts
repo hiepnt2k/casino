@@ -1,7 +1,8 @@
 import type { ActionResult, Card, GameState, Player, Street, TableAction } from './types';
 import { createDeck, removeCards } from './deck';
+import { chipWorth, icmMatters, priceOf, riskPremium } from './icm';
 import { chartPosition, isBigBlind } from './position';
-import { resize } from './pushfold';
+import { resize, topHands } from './pushfold';
 import { tendency } from './reads';
 import { equityAgainst, fastScore, hasStrongDraw, packCard, type Combo } from './equity';
 import {
@@ -149,7 +150,13 @@ function preflopSets(state: GameState, player: Player): WeightedSets {
   };
 
   if (lastOwnRaise >= 0 && last.playerId === player.id) {
-    const size = last.to / bb;
+    // Only the part someone else can match counts: 30bb into a 10bb stack is a 10bb all-in.
+    const covered = Math.max(
+      ...state.players
+        .filter((p) => p.id !== player.id && !p.isFolded && p.holeCards.length > 0)
+        .map((p) => p.chips + p.totalBet),
+    );
+    const size = Math.min(last.to, covered) / bb;
     const previous = raises[lastOwnRaise - 1]?.to ?? bb;
     const allIn = player.isAllIn && player.totalBet === last.to;
     if ((allIn && last.to > previous * 3.5) || (lastOwnRaise === 0 && size > 5)) {
@@ -318,6 +325,99 @@ function ownRank(state: GameState, me: Player, hero: number[], board: number[]):
 
 /* -------------------------------------- preflop ------------------------------------- */
 
+const CALL_SHARES = [0.02, 0.04, 0.07, 0.11, 0.16, 0.23, 0.32, 0.43, 0.57, 0.75, 0.97];
+const edgeEquities = new WeakMap<Set<string>, number[]>();
+
+/** Equity against `jams` of the hands at the edge of each calling range in CALL_SHARES. */
+function edgeEquity(jams: Set<string>): number[] {
+  let curve = edgeEquities.get(jams);
+  if (!curve) {
+    const range = buildCombos([[jams, 1]], []);
+    curve = CALL_SHARES.map((share) => {
+      const reach = Math.max(0.015, share * 0.2);
+      const inner = topHands(share - reach);
+      const edge = buildCombos([[topHands(share + reach), 1]], []).filter((c) => !inner.has(c.key));
+      const tries = 24;
+      let equity = 0;
+      for (let i = 0; i < tries; i++) {
+        const combo = edge[Math.floor(((i + Math.random()) * edge.length) / tries)];
+        equity += equityAgainst([combo.a, combo.b], [], [range], 60) / tries;
+      }
+      return equity;
+    });
+    // Smooth out sampling noise: a wider range never has a stronger edge.
+    for (let i = 1; i < curve.length; i++) curve[i] = Math.min(curve[i], curve[i - 1]);
+    edgeEquities.set(jams, curve);
+  }
+  return curve;
+}
+
+/** Share of hands a player calls an all-in with, given the equity they need against it. */
+function callShare(jams: Set<string>, price: number): number {
+  const curve = edgeEquity(jams);
+  if (price >= curve[0]) return 0.01;
+  for (let i = 1; i < curve.length; i++) {
+    if (price < curve[i]) continue;
+    const part = (curve[i - 1] - price) / Math.max(1e-6, curve[i - 1] - curve[i]);
+    return CALL_SHARES[i - 1] + part * (CALL_SHARES[i] - CALL_SHARES[i - 1]);
+  }
+  return 1;
+}
+
+/**
+ * Value of an open all-in in chips at the current stack, against folding. Players who can
+ * be knocked out call less, and busting costs this player more than doubling up pays.
+ */
+function jamValue(state: GameState, me: Player, chart: Set<string>): number {
+  // Opponents know the range that would jam a hand like this one, and call accordingly.
+  const factor = [0.35, 0.5, 0.7, 1, 1.25, 1.6, 2, 2.6, 3.3].find((f) =>
+    inSet(resize(chart, f), me.holeCards),
+  );
+  if (!factor) return -Infinity;
+  const jams = resize(chart, factor);
+  const hero = me.holeCards.map(packCard);
+  const fee = nitFee(state, me);
+  const total = me.chips - fee + me.betThisStreet;
+  const n = state.players.length;
+  const seat = state.players.findIndex((p) => p.id === me.id);
+  const foes: Player[] = [];
+  for (let i = 1; i < n; i++) {
+    const p = state.players[(seat + i) % n];
+    if (!p.isFolded && p.holeCards.length > 0) foes.push(p);
+  }
+
+  let value = 0;
+  let uncalled = 1;
+  for (const foe of foes) {
+    const stake = Math.min(total, foe.chips + foe.betThisStreet);
+    const price = priceOf(
+      chipWorth(state, foe, [me]),
+      Math.max(0, stake - foe.betThisStreet),
+      state.pot + stake - me.betThisStreet,
+    );
+    const range = buildCombos([[topHands(callShare(jams, price)), 1]], me.holeCards);
+    const calls = Math.min(1, range.length / 1225);
+    if (calls === 0) continue;
+    const equity = equityAgainst(hero, [], [range], 400);
+    const worth = chipWorth(state, me, [foe]);
+    const win = worth(state.pot + stake - foe.betThisStreet - fee);
+    const lose = worth(-(stake - me.betThisStreet) - fee);
+    value += uncalled * calls * (equity * win + (1 - equity) * lose);
+    uncalled *= 1 - calls;
+  }
+  return value + uncalled * chipWorth(state, me, foes)(state.pot - fee);
+}
+
+/** Above zero when `foes` have more to lose from a clash than this player does. */
+function leverage(state: GameState, me: Player, foes: Player[]): number {
+  if (foes.length === 0) return 0;
+  const edge = foes.reduce(
+    (sum, foe) => sum + riskPremium(state, foe, me) - riskPremium(state, me, foe),
+    0,
+  );
+  return edge / foes.length;
+}
+
 /** Call, jam or fold by pot odds when a large part of the stack is at stake. */
 function playForStack(state: GameState, me: Player, style: Style): ActionResult {
   const call = toCall(state, me);
@@ -335,11 +435,13 @@ function playForStack(state: GameState, me: Player, style: Style): ActionResult 
 
   const pot = potAfterCall(state, me, paid);
   const allIn = paid >= me.chips - fee || entered.every((p) => p.isAllIn);
-  const needed = (paid + fee) / pot + 0.012 * behind + (allIn ? 0.01 : 0.06) - CALL_LEAN[style] / 2;
+  const price = priceOf(chipWorth(state, me, entered), paid + fee, Math.max(0, pot - paid - fee));
+  const premium = price - (paid + fee) / Math.max(1, pot);
+  const needed = price + 0.012 * behind + (allIn ? 0.01 : 0.06) - CALL_LEAN[style] / 2;
   if (equity < needed) return { type: 'fold' };
 
   const left = me.chips - fee - paid;
-  if (!allIn && left < pot && equity > 0.45) return raiseTo(state, me, effectiveTotal(state, me));
+  if (!allIn && left < pot && equity > 0.45 + premium) return raiseTo(state, me, effectiveTotal(state, me));
   return { type: 'call' };
 }
 
@@ -405,6 +507,12 @@ function preflop(state: GameState, me: Player, style: Style): ActionResult {
 
     if (depth <= 13) {
       const jams = pushRange(position, depth, style);
+      if (limpers === 0 && icmMatters(state)) {
+        const lean = depth <= 6 ? 0 : style === 'nit' ? 0.15 : style === 'lag' ? -0.08 : 0;
+        return jamValue(state, me, jams) > lean * bb
+          ? raiseTo(state, me, effectiveTotal(state, me))
+          : { type: 'fold' };
+      }
       const strong = limpers === 0 || holds('55+ A8s+ ATo+ KTs+ KQo QJs', hole);
       return inSet(jams, hole) && strong
         ? raiseTo(state, me, effectiveTotal(state, me))
@@ -413,9 +521,12 @@ function preflop(state: GameState, me: Player, style: Style): ActionResult {
 
     // About to become the nit: a slightly loose open is cheaper than the fee later.
     const openStyle: Style = nearNit(state, me) ? (style === 'nit' ? 'tag' : 'lag') : style;
+    // Big stacks lean on players who are trying to survive, and those players open less.
+    const yetToAct = liveOpponents(state, me).filter((p) => !p.hasActed && !p.isAllIn);
+    const pressure = clamp(1 + 2.5 * leverage(state, me, yetToAct), 0.6, 1.5);
     const wantsRaise =
       limpers === 0
-        ? inSet(resize(openRange(position, openStyle), stealBoost(state, me)), hole)
+        ? inSet(resize(openRange(position, openStyle), stealBoost(state, me) * pressure), hole)
         : holds(ISO_VALUE, hole) && inSet(openRange(position, style), hole);
     if (wantsRaise) return preflopRaise(state, me, openSize(state, position, depth, limpers));
 
@@ -447,7 +558,11 @@ function preflop(state: GameState, me: Player, style: Style): ActionResult {
         : effectiveTotal(state, me);
     const deep = stake / bb;
 
-    if (deep <= 25 && inSet(resize(rejamRange(deep, late, headsUp), looseness), hole)) {
+    const lean = raiser ? leverage(state, me, [raiser]) : 0;
+    const danger = raiser ? riskPremium(state, me, raiser) : 0;
+    const rejamSize = looseness * clamp(1 + 2 * lean - 1.5 * danger, 0.35, 1.3);
+
+    if (deep <= 25 && inSet(resize(rejamRange(deep, late, headsUp), rejamSize), hole)) {
       return raiseTo(state, me, stake);
     }
     if (deep <= 25 && !isBigBlind(position)) {
@@ -461,13 +576,14 @@ function preflop(state: GameState, me: Player, style: Style): ActionResult {
       deep > 25 &&
       size <= 4 &&
       inSet(bluffThreeBet(position, style), hole) &&
-      Math.random() < bluffRate * looseness * (early ? 0.45 : 1);
+      Math.random() < bluffRate * looseness * clamp(1 + 3 * lean, 0.3, 1.5) * (early ? 0.45 : 1);
     if (value || bluff) {
       const inPosition = !['SB', 'BB', 'HUBB'].includes(position);
       return preflopRaise(state, me, last.to * ((inPosition ? 3 : 4) + callers));
     }
 
-    const flat = inSet(resize(callingRange(state, me, style), Math.min(looseness, 1.4)), hole);
+    const flatSize = Math.min(looseness, 1.4) * clamp(1 + lean, 0.7, 1);
+    const flat = inSet(resize(callingRange(state, me, style), flatSize), hole);
     const cheap = facing <= bb * 3.5;
     const suits = isBigBlind(position) || !early || holds('66+ AJs ATs KQs QJs JTs T9s', hole);
     if (cheap && flat && suits) return { type: 'call' };
@@ -490,7 +606,8 @@ function preflop(state: GameState, me: Player, style: Style): ActionResult {
     return callable && facing <= bb * 14 ? { type: 'call' } : { type: 'fold' };
   }
 
-  if (holds(FIVE_BET, hole)) return raiseTo(state, me, effectiveTotal(state, me));
+  const danger = raiser ? riskPremium(state, me, raiser) : 0;
+  if (holds(danger > 0.12 ? 'KK+' : FIVE_BET, hole)) return raiseTo(state, me, effectiveTotal(state, me));
   if (holds(CALL_FOUR_BET, hole) && facing <= bb * 18) return { type: 'call' };
   return { type: 'fold' };
 }
@@ -520,6 +637,17 @@ function betSize(street: Street, board: number[]): number {
   const small = (wet ? 0.35 : 0.7) - (street === 'turn' ? 0.15 : 0);
   if (roll < small) return 0.33;
   return roll < small + (1 - small) * 0.7 ? 0.7 : 1;
+}
+
+/** How much bigger a bet feels to a player whose tournament is on the line. */
+function fearOf(state: GameState, player: Player, bettor: Player, bet: number, pot: number): number {
+  if (!icmMatters(state)) return 1;
+  const lose = Math.min(bet, player.chips);
+  return clamp(
+    (priceOf(chipWorth(state, player, [bettor]), lose, pot) * (lose + pot)) / Math.max(1, lose),
+    1,
+    1.5,
+  );
 }
 
 interface Option {
@@ -574,23 +702,29 @@ function postflop(state: GameState, me: Player, style: Style): ActionResult {
   // Weak hands without a draw get pushed off their equity on later streets.
   if (!river && !committed && !draw) realize -= clamp(1.5 * (0.42 - equity), 0, 0.3);
 
+  const worth = chipWorth(state, me, opponents);
+
   const options: Option[] = [];
   if (checking) {
-    options.push({ action: { type: 'check' }, value: equity * realize * pot });
+    options.push({ action: { type: 'check' }, value: equity * realize * worth(pot) });
   } else {
     const paid = Math.min(call, me.chips - fee);
     const drawBonus = draw && !river && !committed ? 0.04 : 0;
     const share = Math.min(1, equity * realize + drawBonus);
     options.push({ action: { type: 'fold' }, value: 0 });
-    let value = share * potAfterCall(state, me, paid) - paid - fee + CALL_LEAN[style] * pot;
+    const cost = paid + fee;
+    const total = potAfterCall(state, me, paid);
+    let value =
+      share * worth(total - cost) + (1 - share) * worth(-cost) + CALL_LEAN[style] * pot;
+    const premium = priceOf(worth, cost, Math.max(0, total - cost)) - cost / Math.max(1, total);
     // Heads-up, defend the top of our own range so constant bluffing does not pay.
     const pressure = paid / Math.max(1, pot);
     // Huge overbets are almost always the nuts, so ask for a clear edge before calling one.
-    if (pressure > 0.67) value -= 0.08 * potAfterCall(state, me, paid);
+    if (pressure > 0.67) value -= 0.08 * total;
     if (opponents.length === 1 && fee === 0 && pressure <= 0.6 && style !== 'nit') {
       // Early streets allow more folds: the bettor still has to keep firing to win.
       const slack = draw ? 0 : state.street === 'flop' ? 0.15 : state.street === 'turn' ? 0.1 : 0.05;
-      const defends = ownRank(state, me, hero, board) >= pressure + slack;
+      const defends = ownRank(state, me, hero, board) >= pressure + slack + 2 * premium;
       if (defends) value = Math.max(value, 0.04 * pot);
     }
     options.push({ action: { type: 'call' }, value });
@@ -629,11 +763,12 @@ function postflop(state: GameState, me: Player, style: Style): ActionResult {
   for (const invest of invests) {
     const extra = invest - call;
     const pressure = extra / (pot + invest);
-    const replies = active.map(({ player, range }) =>
-      narrow(range, board, (rank, isDraw) =>
-        callChance(rank, isDraw, pressure * foldHabit(state, player)),
-      ),
-    );
+    const replies = active.map(({ player, range }) => {
+      const fear = player.isHuman ? 1 : fearOf(state, player, me, extra, pot + invest);
+      return narrow(range, board, (rank, isDraw) =>
+        callChance(rank, isDraw, pressure * fear * foldHabit(state, player)),
+      );
+    });
     const everyoneFolds = replies.reduce((chance, reply) => chance * (1 - reply.frequency), 1);
     const likeliest = replies.reduce((a, b) => (b.frequency > a.frequency ? b : a));
     const called =
@@ -645,11 +780,11 @@ function postflop(state: GameState, me: Player, style: Style): ActionResult {
     if (isBluff && river && equity > 0.4) continue;
     if (isBluff && !mayBluff) continue;
 
-    const uncontested = allIn.length > 0 ? equity * pot : pot;
+    const uncontested = (allIn.length > 0 ? equity : 1) * worth(pot - fee);
     const value =
       everyoneFolds * uncontested +
-      (1 - everyoneFolds) * (called * (pot + invest + extra) - invest) -
-      fee +
+      (1 - everyoneFolds) *
+        (called * worth(pot + extra - fee) + (1 - called) * worth(-invest - fee)) +
       (isBluff ? 0.04 * pot : 0) -
       // Raising a bet runs into the top of their range and can be re-raised.
       (checking || invest >= maxInvest ? 0 : 0.1 * base);

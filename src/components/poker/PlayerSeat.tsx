@@ -1,4 +1,4 @@
-import { formatMoney } from '@/lib/poker/format';
+import { formatChips, formatPlace } from '@/lib/poker/format';
 import type { Player, TableAction } from '@/lib/poker/types';
 import { BotAvatar } from './BotAvatar';
 import { CardView } from './CardView';
@@ -31,6 +31,8 @@ const ACTION_LABELS: Record<TableAction['kind'], string> = {
 
 interface Props {
   player: Player;
+  /** Finishing place, once out. */
+  place?: number;
   role: string | null;
   isActive: boolean;
   showCards: boolean;
@@ -45,6 +47,7 @@ interface Props {
 
 export function PlayerSeat({
   player,
+  place,
   role,
   isActive,
   showCards,
@@ -59,8 +62,8 @@ export function PlayerSeat({
   const busted = player.chips <= 0 && !dealt;
 
   let status: { text: string; tone: string } | null = null;
-  if (isWinner) status = { text: `+${formatMoney(winAmount)}`, tone: 'bg-[#86efac] text-[#0b2a17]' };
-  else if (busted) status = { text: 'Out', tone: 'bg-[#2b2f38] text-[#d6d3cd]' };
+  if (isWinner) status = { text: `+${formatChips(winAmount)}`, tone: 'bg-[#86efac] text-[#0b2a17]' };
+  else if (busted) status = { text: place ? formatPlace(place) : 'Out', tone: 'bg-[#2b2f38] text-[#d6d3cd]' };
   else if (player.isFolded && dealt) status = { text: 'Fold', tone: 'bg-[#2b2f38] text-[#d6d3cd]' };
   else if (player.isAllIn) status = { text: 'All-in', tone: 'bg-[#fecaca] text-[#7f1d1d]' };
   else if (human && isActive) status = { text: 'Your turn', tone: 'bg-[#f0d78c] text-[#1a1408]' };
@@ -96,7 +99,7 @@ export function PlayerSeat({
         </span>
         <span className={`min-w-[56px] text-left leading-tight ${player.isFolded ? 'opacity-55' : ''}`}>
           <span className="block text-[0.78rem] font-bold text-[#f7f2e8]">{player.name}</span>
-          <span className="block text-[0.8rem] font-bold text-[#e4c36a] tabular-nums">{formatMoney(player.chips)}</span>
+          <span className="block text-[0.8rem] font-bold text-[#e4c36a] tabular-nums">{formatChips(player.chips)}</span>
         </span>
 
         {role && (

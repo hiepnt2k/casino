@@ -1,23 +1,22 @@
 import type { ActionResult, Card, GameState, Player, Street, TableAction } from './types';
 import { BOT_NAMES } from './types';
 import { createDeck } from './deck';
-import { formatMoney } from './format';
+import { formatChips, formatMoney, formatPlace } from './format';
 import { evaluateHand } from './handEvaluator';
+import { PRIZES, settleFinishes } from './icm';
 import { emptyReads, noteAction } from './reads';
 
 const STARTING_CHIPS = 10_000;
-const SMALL_BLIND = 50;
-const BIG_BLIND = 100;
+/** Blinds go up one level every this many hands. */
+const HANDS_PER_LEVEL = 20;
 
-/** One step up each time a player busts. */
 const BLIND_LEVELS: ReadonlyArray<readonly [number, number]> = [
-  [50, 100],
-  [75, 150],
   [100, 200],
   [150, 300],
   [200, 400],
   [300, 600],
   [400, 800],
+  [500, 1000],
   [600, 1200],
   [800, 1600],
   [1000, 2000],
@@ -26,6 +25,12 @@ const BLIND_LEVELS: ReadonlyArray<readonly [number, number]> = [
   [3000, 6000],
   [5000, 10000],
 ];
+
+/** Hands until the blinds go up (1 = next hand), or null at the top level. */
+export function handsToNextLevel(state: GameState): number | null {
+  if (state.blindLevel >= BLIND_LEVELS.length - 1) return null;
+  return (state.blindLevel + 1) * HANDS_PER_LEVEL + 1 - Math.max(1, state.handNumber);
+}
 
 function nextOccupied(players: Player[], from: number, pred?: (p: Player) => boolean): number {
   const n = players.length;
@@ -92,6 +97,7 @@ export function createInitialState(): GameState {
     })),
   ];
 
+  const [smallBlind, bigBlind] = BLIND_LEVELS[0];
   return {
     players,
     communityCards: [],
@@ -102,9 +108,9 @@ export function createInitialState(): GameState {
     dealerIndex: 0,
     currentPlayerIndex: 0,
     currentBet: 0,
-    minRaise: BIG_BLIND,
-    smallBlind: SMALL_BLIND,
-    bigBlind: BIG_BLIND,
+    minRaise: bigBlind,
+    smallBlind,
+    bigBlind,
     blindLevel: 0,
     handNumber: 0,
     winners: [],
@@ -116,6 +122,8 @@ export function createInitialState(): GameState {
     nitId: null,
     reads: emptyReads(),
     notes: emptyReads(),
+    prizes: PRIZES,
+    finishes: [],
   };
 }
 
@@ -148,6 +156,16 @@ export function startNewHand(prev: GameState): GameState {
   if (prev.handNumber === 0) {
     dealerIndex = prev.players.findIndex((p) => p.chips > 0);
   }
+
+  const blindLevel = Math.min(
+    Math.floor(prev.handNumber / HANDS_PER_LEVEL),
+    BLIND_LEVELS.length - 1,
+  );
+  const [smallBlind, bigBlind] = BLIND_LEVELS[blindLevel];
+  const blindsNote =
+    blindLevel > prev.blindLevel
+      ? `Blinds up to ${formatChips(smallBlind)}/${formatChips(bigBlind)}. `
+      : '';
 
   let players = prev.players.map(resetPlayerForHand);
   let deck = createDeck();
@@ -186,8 +204,8 @@ export function startNewHand(prev: GameState): GameState {
     pot += pay;
   };
 
-  postBlind(sbIdx, prev.smallBlind);
-  postBlind(bbIdx, prev.bigBlind);
+  postBlind(sbIdx, smallBlind);
+  postBlind(bbIdx, bigBlind);
 
   const currentBet = Math.max(
     players[sbIdx].betThisStreet,
@@ -208,7 +226,10 @@ export function startNewHand(prev: GameState): GameState {
     dealerIndex,
     currentPlayerIndex,
     currentBet,
-    minRaise: prev.bigBlind,
+    smallBlind,
+    bigBlind,
+    blindLevel,
+    minRaise: bigBlind,
     handNumber: prev.handNumber + 1,
     reads: prev.notes ?? emptyReads(),
     winners: [],
@@ -228,9 +249,7 @@ export function startNewHand(prev: GameState): GameState {
   return {
     ...state,
     waitingForHuman: cur.isHuman,
-    lastAction: cur.isHuman
-      ? 'Your turn.'
-      : `${cur.name} is thinking...`,
+    lastAction: `${blindsNote}${cur.isHuman ? 'Your turn.' : `${cur.name} is thinking...`}`,
   };
 }
 
@@ -264,7 +283,7 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
       players[at] = { ...players[at], chips: players[at].chips + share + bonus };
     }
     if (paid > 0) {
-      nitNote = ` Nit game: ${me.name} pays ${formatMoney(paid)} (${formatMoney(each)} each).`;
+      nitNote = ` Nit game: ${me.name} pays ${formatChips(paid)} (${formatChips(each)} each).`;
     }
   };
 
@@ -289,7 +308,7 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
         // Illegal — treat as call
         const call = currentBet - me.betThisStreet;
         putChips(call);
-        lastAction = `${me.name} calls ${formatMoney(call)}.`;
+        lastAction = `${me.name} calls ${formatChips(call)}.`;
       } else {
         lastAction = `${me.name} checks.`;
       }
@@ -298,8 +317,8 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
       const call = currentBet - me.betThisStreet;
       const paid = putChips(call);
       lastAction = me.isAllIn
-        ? `${me.name} calls all-in (${formatMoney(paid)}).`
-        : `${me.name} calls ${formatMoney(paid)}.`;
+        ? `${me.name} calls all-in (${formatChips(paid)}).`
+        : `${me.name} calls ${formatChips(paid)}.`;
       break;
     }
     case 'bet':
@@ -329,10 +348,10 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
         }
         // Short all-in raises the call amount but does not reopen
         lastAction = me.isAllIn
-          ? `${me.name} shoves all-in (${formatMoney(me.betThisStreet)})!`
-          : `${me.name} raises to ${formatMoney(me.betThisStreet)}.`;
+          ? `${me.name} shoves all-in (${formatChips(me.betThisStreet)})!`
+          : `${me.name} raises to ${formatChips(me.betThisStreet)}.`;
       } else {
-        lastAction = `${me.name} calls ${formatMoney(me.betThisStreet - prevBet)}.`;
+        lastAction = `${me.name} calls ${formatChips(me.betThisStreet - prevBet)}.`;
       }
       break;
     }
@@ -483,33 +502,25 @@ function streetLabel(s: Street): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function raiseBlindsForBusts(state: GameState): GameState {
+function recordBusts(before: GameState): GameState {
+  const state: GameState = { ...before, finishes: settleFinishes(before) };
   const busted = state.players.filter((p) => p.chips <= 0 && p.totalBet > 0);
   if (busted.length === 0) return state;
 
-  const from = state.blindLevel ?? 0;
-  const blindLevel = Math.min(from + busted.length, BLIND_LEVELS.length - 1);
-  const [smallBlind, bigBlind] = BLIND_LEVELS[blindLevel];
   const names = busted.map((p) => p.name);
+  const finish = state.finishes.find((f) => f.playerId === busted[0].id);
+  const result =
+    busted.length === 1 && finish
+      ? ` in ${formatPlace(finish.place)} for ${formatMoney(finish.prize)}`
+      : '';
   const who =
     names.length === 1
       ? names[0] === 'You'
         ? 'You are out'
         : `${names[0]} is out`
       : `${names.length === 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`} are out`;
-  const climbed =
-    blindLevel > from
-      ? ` Blinds up to ${formatMoney(smallBlind)}/${formatMoney(bigBlind)}.`
-      : '';
 
-  return {
-    ...state,
-    blindLevel,
-    smallBlind,
-    bigBlind,
-    minRaise: bigBlind,
-    lastAction: `${state.lastAction} ${who}.${climbed}`,
-  };
+  return { ...state, lastAction: `${state.lastAction} ${who}${result}.` };
 }
 
 function settleNit(state: GameState): GameState {
@@ -537,12 +548,12 @@ function awardPotToLastPlayer(state: GameState): GameState {
     p.id === winner.id ? { ...p, chips: p.chips + state.pot } : p,
   );
 
-  return settleNit(raiseBlindsForBusts({
+  return settleNit(recordBusts({
     ...state,
     players,
     pot: 0,
     winners: [{ playerId: winner.id, amount: state.pot }],
-    lastAction: `${winner.name} wins ${formatMoney(state.pot)} (everyone folded).`,
+    lastAction: `${winner.name} wins ${formatChips(state.pot)} (everyone folded).`,
     isHandOver: true,
     waitingForHuman: false,
     runout: false,
@@ -627,13 +638,13 @@ function showdown(state: GameState): GameState {
   const winnerText = winners
     .map((w) => {
       const name = players.find((p) => p.id === w.playerId)?.name;
-      return `${name} wins ${formatMoney(w.amount)}${w.handName ? ` with ${w.handName}` : ''}`;
+      return `${name} wins ${formatChips(w.amount)}${w.handName ? ` with ${w.handName}` : ''}`;
     })
     .join('; ');
 
   remainingPotDesc = winnerText;
 
-  return settleNit(raiseBlindsForBusts({
+  return settleNit(recordBusts({
     ...state,
     players,
     pot: 0,

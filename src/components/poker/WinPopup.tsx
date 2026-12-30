@@ -1,13 +1,15 @@
-import { formatMoney } from '@/lib/poker/format';
-import type { GameState, Player } from '@/lib/poker/types';
+import { formatChips, formatMoney, formatPlace } from '@/lib/poker/format';
+import type { Finish, GameState, Player } from '@/lib/poker/types';
 
 interface Props {
   winners: GameState['winners'];
   players: Player[];
+  /** Set once the human's tournament is over. */
+  finish?: Finish;
 }
 
 /** Result shown under the board, so the winning cards stay in view. */
-export function WinPopup({ winners, players }: Props) {
+export function WinPopup({ winners, players, finish }: Props) {
   if (winners.length === 0) return null;
   const [first] = winners;
 
@@ -23,9 +25,14 @@ export function WinPopup({ winners, players }: Props) {
       {winners.map((winner) => (
         <p key={winner.playerId} className="m-0 text-sm leading-snug font-bold whitespace-nowrap text-[#f7f2e8]">
           {players.find((p) => p.id === winner.playerId)?.name}{' '}
-          <strong className="text-[#a7f3c3] tabular-nums">+{formatMoney(winner.amount)}</strong>
+          <strong className="text-[#a7f3c3] tabular-nums">+{formatChips(winner.amount)}</strong>
         </p>
       ))}
+      {finish && (
+        <p className="m-0 mt-1 border-t border-[#f0d78c]/30 pt-1 text-sm font-bold whitespace-nowrap text-[#f0d78c]">
+          You finished {formatPlace(finish.place)}: {formatMoney(finish.prize)}
+        </p>
+      )}
     </div>
   );
 }

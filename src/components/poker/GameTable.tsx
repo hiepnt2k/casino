@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GameState } from '@/lib/poker/types';
-import { applyAction, createInitialState, resumeRunout, seatRole, startNewHand } from '@/lib/poker/gameEngine';
+import { applyAction, createInitialState, handsToNextLevel, resumeRunout, seatRole, startNewHand } from '@/lib/poker/gameEngine';
 import { decideBotAction } from '@/lib/poker/ai';
-import { formatMoney } from '@/lib/poker/format';
+import { formatChips } from '@/lib/poker/format';
 import { evaluateHand } from '@/lib/poker/handEvaluator';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
+import { PrizeLadder } from './PrizeLadder';
 import { WinPopup } from './WinPopup';
 
 type Point = [x: number, y: number];
@@ -98,8 +99,10 @@ export function GameTable() {
     showdown ? state.winners.flatMap((w) => w.cards ?? []).map((card) => `${card.rank}${card.suit}`) : [],
   );
   const canDeal = hero.chips > 0 && state.players.filter((p) => p.chips > 0).length >= 2;
+  const levelIn = handsToNextLevel(state);
+  const heroFinish = state.finishes.find((f) => f.playerId === hero.id);
   let dealLabel = started ? 'Next hand' : 'Deal cards';
-  if (!canDeal) dealLabel = hero.chips > 0 ? 'You won! New game' : 'Out of chips. New game';
+  if (!canDeal) dealLabel = 'New game';
   const nit = state.players.find((player) => player.id === state.nitId)?.name;
   const heroHand =
     hero.holeCards.length === 2 && !hero.isFolded && state.communityCards.length >= 3
@@ -117,15 +120,27 @@ export function GameTable() {
           >
             ♠
           </Link>
-          <h1 className="font-display text-[1.7rem] leading-none font-bold whitespace-nowrap max-sm:text-[1.4rem]">Poker Arena</h1>
+          <h1 className="font-display text-[1.7rem] leading-none font-bold whitespace-nowrap max-sm:sr-only">Poker Arena</h1>
         </div>
-        <dl className="m-0 flex gap-5 text-sm max-sm:gap-3">
-          <Stat label="Hand" value={started ? state.handNumber : '—'} />
-          <Stat label="Blinds" value={`${formatMoney(state.smallBlind)}/${formatMoney(state.bigBlind)}`} />
-          <div className="max-sm:hidden">
-            <Stat label="Nit" value={nit ?? '—'} />
-          </div>
-        </dl>
+        <div className="flex items-center gap-5 text-sm max-sm:gap-3">
+          <dl className="m-0 flex gap-5 max-sm:gap-3">
+            <div className="max-sm:hidden">
+              <Stat label="Hand" value={started ? state.handNumber : '—'} />
+            </div>
+            <div className="flex items-baseline gap-2 max-sm:flex-col max-sm:items-end max-sm:gap-0">
+              <Stat label="Blinds" value={`${formatChips(state.smallBlind)}/${formatChips(state.bigBlind)}`} />
+              {levelIn !== null && (
+                <dd className="m-0 text-xs text-[#a89b86] tabular-nums">
+                  {levelIn === 1 ? 'up next hand' : `up in ${levelIn} hands`}
+                </dd>
+              )}
+            </div>
+            <div className="max-sm:hidden">
+              <Stat label="Nit" value={nit ?? '—'} />
+            </div>
+          </dl>
+          <PrizeLadder state={state} />
+        </div>
       </header>
 
       <div className="poker-body relative flex min-h-0 flex-1 flex-col">
@@ -140,7 +155,7 @@ export function GameTable() {
               <div className="poker-pot absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/40 px-4 py-1 whitespace-nowrap">
                 <span className="mr-2 text-sm font-semibold text-[#cbbf9f]">Pot</span>
                 <strong key={state.pot} className="inline-block animate-pot text-lg text-[#f0d78c] tabular-nums">
-                  {formatMoney(state.pot)}
+                  {formatChips(state.pot)}
                 </strong>
               </div>
             )}
@@ -174,7 +189,7 @@ export function GameTable() {
 
             {showdown && (
               <div className="poker-result absolute left-1/2 z-[4] -translate-x-1/2">
-                <WinPopup winners={state.winners} players={state.players} />
+                <WinPopup winners={state.winners} players={state.players} finish={heroFinish} />
               </div>
             )}
 
@@ -204,6 +219,7 @@ export function GameTable() {
                   >
                     <PlayerSeat
                       player={player}
+                      place={state.finishes.find((f) => f.playerId === player.id)?.place}
                       role={seatRole(state, i)}
                       isActive={!state.isHandOver && !state.runout && state.currentPlayerIndex === i}
                       showCards={player.isHuman || revealed}
@@ -256,7 +272,7 @@ function BetChips({ amount }: { amount: number }) {
       >
         <span className="size-3 rounded-full bg-[#b3262e]" />
       </span>
-      {formatMoney(amount)}
+      {formatChips(amount)}
     </div>
   );
 }
