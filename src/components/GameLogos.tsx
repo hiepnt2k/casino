@@ -75,6 +75,25 @@ export function BaccaratLogo({ className }: { className?: string }) {
   );
 }
 
+/** A small roulette wheel with the ball in a red pocket. */
+export function RouletteLogo({ className }: { className?: string }) {
+  const ring = 2 * Math.PI * 24;
+  return (
+    <svg viewBox="0 0 80 80" className={className} aria-hidden>
+      <circle cx="40" cy="42" r="35" fill="#000" opacity="0.35" />
+      <circle cx="40" cy="40" r="35" fill="#6b4125" stroke="#e4c36a" strokeWidth="2" />
+      <circle cx="40" cy="40" r="24" fill="none" stroke="#17181d" strokeWidth="13" />
+      <circle cx="40" cy="40" r="24" fill="none" stroke="#c81e3a" strokeWidth="13" strokeDasharray={ring / 16} />
+      <path d="M40 40m-6-29.900a30.500 30.500 0 0 1 12 0l-2.600 12.700a17.500 17.500 0 0 0-6.800 0z" fill="#12834a" />
+      <circle cx="40" cy="40" r="30.5" fill="none" stroke="#e4c36a" strokeWidth="1.2" />
+      <circle cx="40" cy="40" r="17.5" fill="#7d4e2d" stroke="#e4c36a" strokeWidth="1.5" />
+      <path d="M40 28v24M28 40h24" stroke="#f0d78c" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="40" cy="40" r="5" fill="#f0d78c" />
+      <circle cx="57" cy="23" r="4.6" fill="#fffaf0" stroke="#8d8f98" strokeWidth="0.6" />
+    </svg>
+  );
+}
+
 /** A slot machine showing three sevens. */
 export function SlotsLogo({ className }: { className?: string }) {
   return (

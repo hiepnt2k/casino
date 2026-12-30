@@ -641,6 +641,102 @@
   }
 }
 
+/* Roulette: angles come from the component, and the length matches SPIN_MS there. */
+.roulette-wheel {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 460px;
+  max-height: 460px;
+  min-height: 0;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.45));
+}
+
+.roulette-rotor {
+  transform: rotate(var(--wheel-to));
+}
+
+.roulette-ball {
+  transform: rotate(var(--ball-to));
+}
+
+.roulette-ball-drop {
+  transform: translateY(-57px);
+}
+
+.roulette-wheel[data-spinning='true'] .roulette-rotor {
+  animation: roulette-wheel 6s cubic-bezier(0.2, 0.5, 0.4, 1) both;
+}
+
+.roulette-wheel[data-spinning='true'] .roulette-ball {
+  animation: roulette-ball 6s both;
+}
+
+.roulette-wheel[data-spinning='true'] .roulette-ball-drop {
+  animation: roulette-drop 6s both;
+}
+
+@keyframes roulette-wheel {
+  from {
+    transform: rotate(var(--wheel-from));
+  }
+}
+
+@keyframes roulette-ball {
+  from {
+    transform: rotate(var(--ball-from));
+    animation-timing-function: cubic-bezier(0.25, 0.5, 0.45, 1);
+  }
+
+  80%,
+  to {
+    transform: rotate(var(--ball-to));
+  }
+}
+
+@keyframes roulette-drop {
+  from,
+  52% {
+    transform: translateY(-96px);
+    animation-timing-function: ease-in;
+  }
+
+  66% {
+    transform: translateY(-60px);
+    animation-timing-function: ease-out;
+  }
+
+  71% {
+    transform: translateY(-74px);
+    animation-timing-function: ease-in;
+  }
+
+  76% {
+    transform: translateY(-57px);
+    animation-timing-function: ease-out;
+  }
+
+  78% {
+    transform: translateY(-62px);
+    animation-timing-function: ease-in;
+  }
+
+  80%,
+  to {
+    transform: translateY(-57px);
+  }
+}
+
+@media (hover: hover) {
+  .roulette-box[aria-disabled='false']:hover .roulette-shine {
+    opacity: 0.2;
+  }
+}
+
+.roulette-box:focus-visible .roulette-shine {
+  opacity: 0.35;
+}
+
 /* Slots: square cells, as big as the space left by the sign, the frame and the number panel. */
 .slots-stage {
   container: slots / size;
