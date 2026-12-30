@@ -6,7 +6,9 @@ import { evaluateHand } from './handEvaluator';
 import { PRIZES, settleFinishes } from './icm';
 import { emptyReads, noteAction } from './reads';
 
-const STARTING_CHIPS = 10_000;
+/** Money it costs to enter. Every player gets the same number of chips for it. */
+export const BUY_IN = 10_000;
+const STARTING_CHIPS = BUY_IN;
 /** Blinds go up one level every this many hands. */
 const HANDS_PER_LEVEL = 20;
 
@@ -114,7 +116,7 @@ export function createInitialState(): GameState {
     blindLevel: 0,
     handNumber: 0,
     winners: [],
-    lastAction: 'Nit game: the tightest player pays one big blind to each opponent when they finally play. Press Deal to start.',
+    lastAction: 'Nit game: the tightest player pays one big blind to each opponent when they finally play.',
     isHandOver: true,
     waitingForHuman: false,
     runout: false,

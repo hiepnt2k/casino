@@ -3,7 +3,6 @@ export type LineSymbol = Exclude<SlotSymbol, 'W' | '*'>;
 
 export const REELS = 5;
 export const ROWS = 3;
-export const STARTING_BANKROLL = 1000;
 /** Total bets. Each is split evenly over the ten lines. */
 export const BETS = [10, 20, 50, 100, 200] as const;
 export const MIN_BET = BETS[0];
@@ -58,6 +57,7 @@ export interface LineWin {
 }
 
 export interface SlotsState {
+  /** Money the player can bet. The store fills it in from the shared wallet. */
   bankroll: number;
   bet: number;
   /** Strip position shown in the top row of each reel. */
@@ -81,7 +81,7 @@ export interface SlotsState {
 export function createSlotsState(): SlotsState {
   const stops = [0, 0, 0, 0, 0];
   return {
-    bankroll: STARTING_BANKROLL,
+    bankroll: 0,
     bet: 20,
     stops,
     previous: stops,

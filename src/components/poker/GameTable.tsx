@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, type CSSProperties } from 'react';
-import { handsToNextLevel, seatRole } from '@/lib/poker/gameEngine';
-import { formatChips } from '@/lib/poker/format';
+import { BUY_IN, handsToNextLevel, seatRole } from '@/lib/poker/gameEngine';
+import { formatChips, formatMoney } from '@/lib/poker/format';
 import { evaluateHand } from '@/lib/poker/handEvaluator';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePokerStore } from '@/stores/pokerStore';
+import { useWalletStore } from '@/stores/walletStore';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
@@ -48,6 +50,8 @@ function spot(wide: WidePoint): CSSProperties {
 export function GameTable() {
   const phone = useMediaQuery(PHONE);
   const { game: state, deal: onDeal, restart: onRestart, act, advance } = usePokerStore();
+  const balance = useWalletStore((s) => s.balance);
+  const router = useRouter();
   const hero = state.players[0];
   const heroWatching = hero.isFolded || hero.chips <= 0;
 
@@ -110,8 +114,19 @@ export function GameTable() {
   const champion = canDeal ? undefined : state.finishes.find((f) => f.place === 1);
   const resultLine = bustedThisHand ? heroFinish : champion;
   const offersDeal = canDeal && !watching;
-  let dealLabel = started ? 'Next hand' : 'Deal cards';
-  if (!offersDeal) dealLabel = 'New game';
+  const short = !started && balance < BUY_IN;
+  let dealLabel = started ? 'Next hand' : `Buy in ${formatMoney(BUY_IN)}`;
+  let onTableButton = onDeal;
+  if (short) {
+    dealLabel = 'Back to games';
+    onTableButton = () => router.push('/');
+  } else if (!offersDeal) {
+    dealLabel = 'New game';
+    onTableButton = onRestart;
+  }
+  const message = short
+    ? `You need ${formatMoney(BUY_IN)} to take a seat. Your balance is ${formatMoney(balance)}.`
+    : state.lastAction;
   let dealSpot = started ? 'is-next' : '';
   if (watching) dealSpot = 'is-watching';
   const nit = state.players.find((player) => player.id === state.nitId)?.name;
@@ -130,12 +145,13 @@ export function GameTable() {
         {...betting}
         onRestart={onRestart}
         started={started}
+        message={message}
         winningCards={winningCards}
         heroHand={heroHand}
         finish={showdown ? resultLine : undefined}
         tableButton={
           state.isHandOver || watching
-            ? { label: dealLabel, onClick: offersDeal ? onDeal : onRestart, quiet: watching }
+            ? { label: dealLabel, onClick: onTableButton, quiet: watching }
             : null
         }
       />
@@ -157,6 +173,9 @@ export function GameTable() {
         </div>
         <div className="flex items-center gap-5 text-sm max-sm:gap-3">
           <dl className="m-0 flex gap-5 max-sm:gap-3">
+            <div className="max-sm:hidden">
+              <Stat label="Balance" value={formatMoney(balance)} />
+            </div>
             <div className="max-sm:hidden">
               <Stat label="Hand" value={started ? state.handNumber : '—'} />
             </div>
@@ -216,7 +235,7 @@ export function GameTable() {
                 role="status"
                 aria-live="polite"
               >
-                {state.lastAction}
+                {message}
               </p>
             )}
 
@@ -230,8 +249,8 @@ export function GameTable() {
               <button
                 type="button"
                 className={`poker-start ${dealSpot} absolute z-[4] min-h-12 cursor-pointer rounded-xl px-5 font-extrabold whitespace-nowrap ${watching ? 'border border-[#e4c36a]/60 bg-[#12151b] text-[#f0d78c]' : 'bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408]'} shadow-[0_8px_20px_rgba(0,0,0,0.35)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]`}
-                aria-keyshortcuts={offersDeal ? 'Space Enter' : undefined}
-                onClick={offersDeal ? onDeal : onRestart}
+                aria-keyshortcuts={offersDeal && !short ? 'Space Enter' : undefined}
+                onClick={onTableButton}
               >
                 {dealLabel}
               </button>

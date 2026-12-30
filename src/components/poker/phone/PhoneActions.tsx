@@ -6,6 +6,7 @@ import type { Finish } from '@/lib/poker/types';
 import { useBetting, type BettingProps } from '../useBetting';
 
 interface Props extends BettingProps {
+  message: string;
   /** Set while the table waits for a deal, or once the human can only watch. */
   tableButton: { label: string; onClick: () => void; quiet: boolean } | null;
   finish?: Finish;
@@ -18,7 +19,7 @@ const BLUE = 'bg-[linear-gradient(180deg,#3c516e,#24344c)] text-[#f4f7fb]';
 const RED = 'bg-[linear-gradient(180deg,#9a3d3d,#6e2424)] text-white';
 
 /** A fixed-height bar under the thumb. Sizing a bet swaps the bar's content, never covers the cards. */
-export function PhoneActions({ tableButton, finish, ...betting }: Props) {
+export function PhoneActions({ message, tableButton, finish, ...betting }: Props) {
   const { state } = betting;
   const bet = useBetting(betting);
   const [sizingFor, setSizingFor] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export function PhoneActions({ tableButton, finish, ...betting }: Props) {
     const opensSizes = hasSizes && !bet.armed;
     return (
       <section aria-label="Your actions" className="phone-bar justify-between">
-        <Message text={state.lastAction} />
+        <Message text={message} />
         <div className="flex gap-2">
           <button type="button" className={`${button} ${RED} flex-1`} onClick={betting.onFold}>
             Fold
@@ -118,7 +119,7 @@ export function PhoneActions({ tableButton, finish, ...betting }: Props) {
           </p>
         </div>
       ) : (
-        <Message text={state.lastAction} />
+        <Message text={message} />
       )}
       {tableButton && (
         <button

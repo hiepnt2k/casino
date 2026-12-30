@@ -3,9 +3,9 @@ export function formatChips(amount: number): string {
   return Math.trunc(amount).toLocaleString('en-US');
 }
 
-/** Prize money. */
+/** Real money: the balance, the buy-in and prizes. Blackjack can leave half a dollar. */
 export function formatMoney(amount: number): string {
-  return `$${formatChips(amount)}`;
+  return `$${amount.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
 }
 
 /** 1st, 2nd, 3rd, 4th... */

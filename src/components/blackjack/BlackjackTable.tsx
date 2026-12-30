@@ -1,16 +1,18 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   MIN_BET,
-  STARTING_BANKROLL,
   availableActions,
   type BjAction,
   type BjState,
 } from '@/lib/blackjack/engine';
 import { useHydrated } from '@/hooks/useHydrated';
+import { formatMoney } from '@/lib/poker/format';
 import { useBlackjackStore } from '@/stores/blackjackStore';
+import { useWalletStore } from '@/stores/walletStore';
+import { OutOfMoney } from '../OutOfMoney';
 import { CHIP_VALUES, Chip, ChipStack, formatChips } from './Chip';
 import { DealerHand, PlayerHand } from './HandView';
 
@@ -29,7 +31,9 @@ const ACTIONS: { id: BjAction; label: string; hotkey: string; tone: string }[] =
 
 export function BlackjackTable() {
   const hydrated = useHydrated();
-  const { game: state, wager, setWager, deal, play, insure, dealerMove, changeBet, rebuy } = useBlackjackStore();
+  const { game, wager, setWager, deal, play, insure, dealerMove, changeBet } = useBlackjackStore();
+  const balance = useWalletStore((s) => s.balance);
+  const state = useMemo(() => ({ ...game, bankroll: balance }), [game, balance]);
 
   const allowed = availableActions(state);
   const settled = state.phase === 'settled';
@@ -73,8 +77,8 @@ export function BlackjackTable() {
           <h1 className="font-display text-[1.7rem] leading-none font-bold">Blackjack</h1>
         </div>
         <dl className="m-0 flex items-baseline gap-2">
-          <dt className="text-sm text-[#a89b86]">Bankroll</dt>
-          <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatChips(state.bankroll)}</dd>
+          <dt className="text-sm text-[#a89b86]">Balance</dt>
+          <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</dd>
         </dl>
       </header>
 
@@ -122,13 +126,11 @@ export function BlackjackTable() {
         className="mx-auto flex min-h-[138px] max-sm:min-h-[158px] w-full max-w-[760px] shrink-0 flex-col items-center justify-center gap-2.5 px-3 pt-2 pb-3"
       >
         <p className="m-0 text-center text-[0.95rem] font-semibold text-[#e7dcc8]" role="status" aria-live="polite">
-          {broke ? 'You are out of chips.' : state.message}
+          {broke ? 'You are out of money.' : state.message}
         </p>
 
         {broke && (
-          <button type="button" className={`${button} ${GOLD}`} onClick={rebuy}>
-            Start again with {formatChips(STARTING_BANKROLL)}
-          </button>
+          <OutOfMoney />
         )}
 
         {betting && !broke && (

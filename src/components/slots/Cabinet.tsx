@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { formatChips } from '@/lib/poker/format';
+import { formatChips, formatMoney } from '@/lib/poker/format';
 import type { SlotsState } from '@/lib/slots/engine';
 import { Reels } from './Reels';
 
@@ -46,7 +46,7 @@ export function Cabinet({ game, bet, inFreeSpins, still, onPull }: Props) {
           )}
         </div>
         <dl className="slots-panel relative m-0 grid grid-cols-3 gap-2">
-          <Led label="Credits" value={bankroll} />
+          <Led label="Balance" value={formatMoney(bankroll)} />
           <Led label="Bet" value={bet} />
           <Led label="Win" value={<CountUp key={game.round} to={payout} still={still} />} />
         </dl>

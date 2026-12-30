@@ -3,10 +3,13 @@
 import { useRef, useState } from 'react';
 import { formatMoney, formatPlace } from '@/lib/poker/format';
 import type { GameState } from '@/lib/poker/types';
+import { isSeated } from '@/stores/pokerStore';
+import { useWalletStore } from '@/stores/walletStore';
 
 /** Payouts by place, opened from the header. Places already taken show who took them. */
 export function PrizeLadder({ state, onRestart }: { state: GameState; onRestart: () => void }) {
   const box = useRef<HTMLDetailsElement>(null);
+  const balance = useWalletStore((s) => s.balance);
   const [confirming, setConfirming] = useState(false);
   const left = state.players.length - state.finishes.filter((f) => f.place > 1).length;
 
@@ -26,6 +29,9 @@ export function PrizeLadder({ state, onRestart }: { state: GameState; onRestart:
         Prizes
       </summary>
       <div className="absolute top-[calc(100%+8px)] right-0 z-20 w-64 rounded-2xl border border-[#e4c36a]/45 bg-[#12151b] p-3 shadow-[0_18px_40px_rgba(0,0,0,0.6)]">
+        <p className="m-0 mb-1 px-2 text-[#a89b86] sm:hidden">
+          Your balance <strong className="text-[#f0d78c]">{formatMoney(balance)}</strong>
+        </p>
         <p className="m-0 mb-1.5 px-2 text-[#a89b86]">
           {left} left, next out wins <strong className="text-[#f6f1e7]">{formatMoney(state.prizes[left - 1] ?? 0)}</strong>
         </p>
@@ -61,7 +67,7 @@ export function PrizeLadder({ state, onRestart }: { state: GameState; onRestart:
               if (box.current) box.current.open = false;
             }}
           >
-            {confirming ? 'Start over? Press again' : 'New game'}
+            {confirming ? (isSeated(state) ? 'Give up your buy-in? Press again' : 'Start over? Press again') : 'New game'}
           </button>
         )}
       </div>

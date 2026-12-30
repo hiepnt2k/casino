@@ -1,19 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { formatChips } from '@/lib/poker/format';
-import { BETS, STARTING_BANKROLL, playableBet } from '@/lib/slots/engine';
+import { BETS, playableBet } from '@/lib/slots/engine';
 import { useSlotsStore } from '@/stores/slotsStore';
+import { useWalletStore } from '@/stores/walletStore';
+import { OutOfMoney } from '../OutOfMoney';
 import { Cabinet } from './Cabinet';
 import { PayTable } from './PayTable';
 import { SPIN_MS } from './Reels';
 import { SymbolDefs } from './SymbolIcon';
 
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]';
-const gold = `cursor-pointer rounded-xl bg-[linear-gradient(180deg,#f0d78c,#c9a227)] font-extrabold text-[#1a1408] transition hover:brightness-110 active:translate-y-px ${focus}`;
 
 const CHIP_COLORS: Record<number, string> = {
   10: '#1f5fbf',
@@ -26,7 +27,9 @@ const CHIP_COLORS: Record<number, string> = {
 export function SlotMachine() {
   const hydrated = useHydrated();
   const stillReels = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const { game, chooseBet, spin, stop, rebuy } = useSlotsStore();
+  const { game: saved, chooseBet, spin, stop } = useSlotsStore();
+  const balance = useWalletStore((s) => s.balance);
+  const game = useMemo(() => ({ ...saved, bankroll: balance }), [saved, balance]);
   const { spinning, freeLeft, payout } = game;
   const bet = playableBet(game);
   const inFreeSpins = freeLeft > 0 || (game.free && spinning);
@@ -104,14 +107,12 @@ export function SlotMachine() {
             role="status"
             aria-live="polite"
           >
-            {broke ? 'You are out of chips.' : game.message}
+            {broke ? 'You are out of money.' : game.message}
             {payout > 0 && <span className="sr-only"> You win {formatChips(payout)}.</span>}
           </p>
 
           {broke ? (
-            <button type="button" className={`${gold} min-h-14 px-6`} onClick={rebuy}>
-              Start again with {formatChips(STARTING_BANKROLL)}
-            </button>
+            <OutOfMoney />
           ) : (
             <div className="slots-buttons flex w-full items-center justify-center gap-x-8 gap-y-1.5 max-sm:flex-col">
               {inFreeSpins ? (

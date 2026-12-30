@@ -1,7 +1,6 @@
 import type { Card } from '@/lib/poker/types';
 import { createDeck, shuffle } from '@/lib/poker/deck';
 
-export const STARTING_BANKROLL = 1000;
 export const MIN_BET = 5;
 const DECKS = 6;
 const MAX_HANDS = 4;
@@ -31,6 +30,7 @@ export interface BjState {
   active: number;
   dealer: Card[];
   dealerHoleHidden: boolean;
+  /** Money the player can bet. The store fills it in from the shared wallet. */
   bankroll: number;
   /** Side bet that the dealer has blackjack. Pays 2 to 1. */
   insurance: number;
@@ -48,7 +48,7 @@ export function createBjState(): BjState {
     active: 0,
     dealer: [],
     dealerHoleHidden: false,
-    bankroll: STARTING_BANKROLL,
+    bankroll: 0,
     insurance: 0,
     phase: 'betting',
     message: 'Place your bet.',

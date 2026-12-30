@@ -1,8 +1,8 @@
 import type { Finish, GameState, Player } from './types';
 
-/** Final-table payouts for nine players, first place first. One million in total. */
+/** Payouts for nine players, first place first. Together they are the nine buy-ins of 10,000. */
 export const PRIZES: readonly number[] = [
-  300_000, 200_000, 140_000, 105_000, 80_000, 62_000, 48_000, 36_000, 29_000,
+  27_000, 18_000, 12_600, 9_450, 7_200, 5_580, 4_320, 3_240, 2_610,
 ];
 
 /**
@@ -118,7 +118,7 @@ export function settleFinishes(state: GameState): Finish[] {
   for (let i = 0; i < out.length; ) {
     const tied = out.filter((p) => p.totalBet === out[i].totalBet);
     const top = place - tied.length + 1;
-    const share = tied.reduce((sum, _, k) => sum + prize(top + k), 0) / tied.length;
+    const share = Math.floor(tied.reduce((sum, _, k) => sum + prize(top + k), 0) / tied.length);
     for (const p of tied) next.push({ playerId: p.id, place: top, prize: share });
     place -= tied.length;
     i += tied.length;
