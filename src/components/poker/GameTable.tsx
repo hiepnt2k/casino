@@ -7,44 +7,47 @@ import { applyAction, createInitialState, handsToNextLevel, resumeRunout, seatRo
 import { decideBotAction } from '@/lib/poker/ai';
 import { formatChips } from '@/lib/poker/format';
 import { evaluateHand } from '@/lib/poker/handEvaluator';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
+import { PhoneTable } from './phone/PhoneTable';
 import { PrizeLadder } from './PrizeLadder';
 import { WinPopup } from './WinPopup';
 
-type Point = [x: number, y: number];
 type WidePoint = [number | string, number];
 
-/** Seat and bet spots in percent of the table area, for wide and for tall screens. */
+/** Phones held upright, and windows that narrow, get a table of their own. */
+const PHONE = '(max-width: 640px) and (min-height: 501px), (max-width: 640px) and (orientation: portrait)';
+
+/** Seat and bet spots in percent of the table area. */
 // The seats beside the hero sit as far out as the corner panel allows (--near in globals.css).
 const NEAR_LEFT = 'calc(50% - var(--near))';
 const NEAR_RIGHT = 'calc(50% + var(--near))';
 const NEAR_LEFT_BET = 'calc(50% - var(--near) * 0.72)';
 const NEAR_RIGHT_BET = 'calc(50% + var(--near) * 0.72)';
 
-const SEATS: { wide: WidePoint; wideBet: WidePoint; tall: Point; tallBet: Point }[] = [
-  { wide: [50, 86], wideBet: [50, 69], tall: [50, 88], tallBet: [50, 75] },
-  { wide: [NEAR_LEFT, 87], wideBet: [NEAR_LEFT_BET, 69], tall: [16, 79], tallBet: [36, 68] },
-  { wide: [7, 54], wideBet: [19, 54], tall: [15, 59], tallBet: [38, 59] },
-  { wide: [10, 23], wideBet: [21, 32], tall: [15, 26], tallBet: [38, 25] },
-  { wide: [32, 9], wideBet: [36, 23], tall: [29, 8], tallBet: [36, 17.5] },
-  { wide: [68, 9], wideBet: [64, 23], tall: [71, 8], tallBet: [64, 17.5] },
-  { wide: [90, 23], wideBet: [79, 32], tall: [85, 26], tallBet: [62, 25] },
-  { wide: [93, 54], wideBet: [81, 54], tall: [85, 59], tallBet: [62, 59] },
-  { wide: [NEAR_RIGHT, 87], wideBet: [NEAR_RIGHT_BET, 69], tall: [84, 79], tallBet: [64, 68] },
+const SEATS: { wide: WidePoint; wideBet: WidePoint }[] = [
+  { wide: [50, 86], wideBet: [50, 69] },
+  { wide: [NEAR_LEFT, 87], wideBet: [NEAR_LEFT_BET, 69] },
+  { wide: [8, 54], wideBet: [21, 54] },
+  { wide: [10, 23], wideBet: [23, 32] },
+  { wide: [32, 9], wideBet: [35, 23] },
+  { wide: [68, 9], wideBet: [65, 23] },
+  { wide: [90, 23], wideBet: [77, 32] },
+  { wide: [92, 54], wideBet: [79, 54] },
+  { wide: [NEAR_RIGHT, 87], wideBet: [NEAR_RIGHT_BET, 69] },
 ];
 
-function spot(wide: WidePoint, tall: Point): CSSProperties {
+function spot(wide: WidePoint): CSSProperties {
   return {
     '--wide-x': typeof wide[0] === 'string' ? wide[0] : `${wide[0]}%`,
     '--wide-y': `${wide[1]}%`,
-    '--tall-x': `${tall[0]}%`,
-    '--tall-y': `${tall[1]}%`,
   } as CSSProperties;
 }
 
 export function GameTable() {
+  const phone = useMediaQuery(PHONE);
   const [state, setState] = useState<GameState>(() => createInitialState());
   const turnKey = useRef(0);
   const hero = state.players[0];
@@ -139,6 +142,27 @@ export function GameTable() {
     hero.holeCards.length === 2 && !hero.isFolded && state.communityCards.length >= 3
       ? evaluateHand([...hero.holeCards, ...state.communityCards]).name
       : undefined;
+
+  // The layout depends on the screen, which the server cannot know.
+  if (phone === null) return <div className="h-dvh bg-[#090b10]" />;
+
+  const betting = { state, onFold, onCheck, onCall, onRaise };
+  if (phone) {
+    return (
+      <PhoneTable
+        {...betting}
+        started={started}
+        winningCards={winningCards}
+        heroHand={heroHand}
+        finish={showdown ? resultLine : undefined}
+        tableButton={
+          state.isHandOver || watching
+            ? { label: dealLabel, onClick: offersDeal ? onDeal : onRestart, quiet: watching }
+            : null
+        }
+      />
+    );
+  }
 
   return (
     <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-[#090b10] text-[#f6f1e7]">
@@ -247,7 +271,7 @@ export function GameTable() {
                 <div key={player.id} className="contents">
                   <div
                     className={`poker-spot ${player.isHuman ? 'is-hero z-[3]' : 'z-[2]'}`}
-                    style={spot(seat.wide, seat.tall)}
+                    style={spot(seat.wide)}
                   >
                     <PlayerSeat
                       player={player}
@@ -263,7 +287,7 @@ export function GameTable() {
                     />
                   </div>
                   {player.betThisStreet > 0 && !state.isHandOver && (
-                    <div className="poker-spot z-[1]" style={spot(seat.wideBet, seat.tallBet)}>
+                    <div className={`poker-spot z-[1] ${player.isHuman ? 'is-hero-bet' : ''}`} style={spot(seat.wideBet)}>
                       <BetChips key={player.betThisStreet} amount={player.betThisStreet} />
                     </div>
                   )}
@@ -273,14 +297,7 @@ export function GameTable() {
           </div>
         </main>
 
-        <ActionPanel
-          state={state}
-          hidden={state.isHandOver || watching}
-          onFold={onFold}
-          onCheck={onCheck}
-          onCall={onCall}
-          onRaise={onRaise}
-        />
+        <ActionPanel {...betting} hidden={state.isHandOver || watching} />
       </div>
     </div>
   );

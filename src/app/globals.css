@@ -56,7 +56,7 @@
   }
 }
 
-/* Poker table. Wide screens use a long table, tall screens an upright one. */
+/* Poker table. Phones held upright have their own table, further down. */
 .poker-spot {
   /* Panel width, its margins and half a seat are kept free on the right. */
   --near: min(26cqw, 50vw - 384px);
@@ -161,40 +161,6 @@
   }
 }
 
-@container stage (max-width: 640px) and (orientation: portrait) {
-  .poker-spot {
-    top: var(--tall-y);
-    left: var(--tall-x);
-  }
-
-  .poker-felt {
-    inset: 5% 7% 6%;
-    border-width: 8px;
-  }
-
-  .poker-pot {
-    top: 33%;
-  }
-
-  .poker-board {
-    top: 44%;
-  }
-
-  .poker-result,
-  .poker-message {
-    top: 53%;
-  }
-
-  .poker-board .board-card {
-    width: 52px;
-    height: 73px;
-  }
-
-  .seat {
-    zoom: 0.9;
-  }
-}
-
 @container stage (max-height: 500px) {
   .seat {
     zoom: 0.85;
@@ -223,7 +189,7 @@
 
   .poker-result {
     top: 9%;
-    zoom: 0.75;
+    zoom: 0.6;
   }
 
   .poker-bet {
@@ -238,10 +204,35 @@
   .poker-spot.is-hero {
     top: 79%;
   }
+
+  .poker-spot.is-hero-bet {
+    top: 60%;
+  }
+}
+
+/* The smallest phones held sideways. */
+@container stage (max-width: 500px) and (max-height: 380px) {
+  .seat {
+    zoom: 0.58;
+  }
+
+  .poker-bet,
+  .poker-pot {
+    zoom: 0.6;
+  }
+
+  .poker-result {
+    zoom: 0.46;
+  }
+
+  .poker-board .board-card {
+    width: 36px;
+    height: 50px;
+  }
 }
 
 /* Small board cards only have room for one corner index. */
-@container stage ((max-width: 640px) or (max-height: 380px)) {
+@container stage (max-height: 380px) {
   .poker-board .board-card > span:last-child {
     display: none;
   }
@@ -264,7 +255,7 @@
     width: 100%;
     max-width: 640px;
     margin: 0 auto;
-    padding: 42px 16px 12px;
+    padding: 56px 16px 12px;
   }
 
   /* Uses the strip, which is empty between hands. */
@@ -280,25 +271,40 @@
 
   /* Sits in the gap between the table and the strip. */
   .poker-message {
-    top: calc(100% + 2px);
+    top: calc(100% + 19px);
     width: min(92%, 560px);
     font-size: 0.8rem;
     line-height: 1.35;
   }
 
+  /* The chip sits beside the controls, so the strip stays low and the table gets the height. */
   .poker-tray {
-    align-items: stretch;
+    flex-direction: row;
+    align-items: flex-end;
   }
 
   .poker-handle {
-    align-self: flex-end;
     width: 48px;
     height: 48px;
   }
 
   .poker-controls {
+    flex: 1;
     width: auto;
+    min-width: 0;
     min-height: 132px;
+    padding: 8px;
+  }
+
+  .poker-presets > button {
+    padding-inline: 6px;
+  }
+
+  .poker-buttons > button {
+    min-width: 0;
+    padding-inline: 6px;
+    line-height: 1.15;
+    white-space: normal;
   }
 }
 
@@ -321,6 +327,7 @@
   }
 
   .poker-tray {
+    flex-direction: column;
     align-items: stretch;
   }
 
@@ -331,6 +338,7 @@
   }
 
   .poker-controls {
+    flex: none;
     width: auto;
     min-height: 0;
     padding: 6px;
@@ -364,6 +372,71 @@
   .poker-buttons > button:nth-child(3) {
     flex-basis: 100%;
   }
+}
+
+@media (max-width: 740px) and (max-height: 500px) and (orientation: landscape) {
+  .poker-dock {
+    width: 214px;
+  }
+
+  .poker-start,
+  .poker-start.is-next,
+  .poker-start.is-watching,
+  .poker-message {
+    left: calc(100% + 101px);
+  }
+
+  .poker-message {
+    width: 190px;
+  }
+}
+
+/* The upright phone table. Everything on it scales from one unit, so it fits any phone. */
+.phone-stage {
+  container-type: size;
+}
+
+.phone-table {
+  font-size: clamp(11px, min(2.9cqh, 4.1cqw), 18px);
+}
+
+.phone-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.phone-card {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--card);
+  height: calc(var(--card) * 1.4);
+  border-radius: calc(var(--card) * 0.13);
+}
+
+.phone-card > * {
+  font-size: calc(var(--card) * 0.52);
+}
+
+.phone-card > b + span {
+  font-size: calc(var(--card) * 0.66);
+}
+
+.phone-board {
+  --card: min(15.5cqw, 10cqh, 66px);
+}
+
+.phone-hero {
+  --card: min(19cqw, 12.5cqh, 88px);
+}
+
+/* Fixed height, so the table never moves between turns. */
+.phone-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 6px;
+  height: 150px;
+  padding: 10px 12px max(12px, env(safe-area-inset-bottom));
 }
 
 /* Blackjack: cards shrink as hands are split, and on small or short tables. */
@@ -419,7 +492,7 @@
 @container felt (max-height: 460px) and (max-width: 640px) {
   .bj-cards[data-hands='3'],
   .bj-cards[data-hands='4'] {
-    zoom: 0.5;
+    zoom: 0.46;
   }
 }
 
