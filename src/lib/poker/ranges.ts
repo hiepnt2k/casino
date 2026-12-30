@@ -1,4 +1,5 @@
 import type { Card } from './types';
+import { jamChart, resize } from './pushfold';
 import { RANK_VALUES } from './types';
 
 export type Style = 'nit' | 'tag' | 'lag' | 'station';
@@ -90,15 +91,15 @@ function minus(a: Set<string>, b: Set<string>): Set<string> {
 
 /** Open charts, about 100bb. HU is the heads-up button, HUBB the heads-up big blind. */
 const OPEN_SPEC: Record<string, string> = {
-  UTG: '77+ ATs+ AJo+ KQs KJs QJs',
-  'UTG+1': '66+ A9s+ ATo+ KTs+ KQo QJs JTs',
-  MP: '55+ A8s+ ATo+ KTs+ KJo+ QTs+ JTs T9s',
-  LJ: '44+ A5s+ ATo+ K9s+ KJo+ QTs+ J9s+ T9s 98s',
-  HJ: '33+ A4s+ A9o+ K9s+ KTo+ Q9s+ J9s+ T8s+ 98s 87s',
-  CO: '22+ A2s+ A9o+ A5o K8s+ KTo+ Q9s+ QJo J9s+ T8s+ 97s 86s 87s 76s',
-  BTN: '22+ A2s+ A2o+ K5s+ K9o+ Q8s+ Q9o+ J8s+ JTo T8s+ 97s+ 86s+ 76s 65s 54s',
-  SB: '22+ A2s+ A7o+ A5o K8s+ KTo+ Q9s+ QJo J9s+ T8s+ 97s+ 86s+ 76s 65s 54s',
-  HU: '22+ A2s+ A2o+ K2s+ K5o+ Q4s+ Q8o+ J6s+ J8o+ T6s+ T8o+ 95s+ 97o+ 85s+ 87o 74s+ 76o 64s+ 53s+ 43s',
+  UTG: '66+ A9s+ A5s AJo+ KTs+ KQo QTs+ JTs T9s',
+  'UTG+1': '55+ A8s+ A5s A4s ATo+ KTs+ KQo QTs+ JTs T9s',
+  MP: '44+ A7s+ A5s A4s ATo+ K9s+ KJo+ QTs+ J9s+ T9s 98s',
+  LJ: '33+ A3s+ ATo+ K9s+ KJo+ Q9s+ QJo J9s+ T9s 98s 87s',
+  HJ: '22+ A2s+ A9o+ K8s+ KTo+ Q9s+ QJo J9s+ T8s+ 98s 87s 76s',
+  CO: '22+ A2s+ A8o+ A5o K6s+ KTo+ Q8s+ QTo+ J8s+ JTo T8s+ 97s+ 87s 76s 65s',
+  BTN: '22+ A2s+ A2o+ K2s+ K7o+ Q3s+ Q9o+ J6s+ J8o+ T6s+ T8o+ 96s+ 98o 85s+ 75s+ 64s+ 54s',
+  SB: '22+ A2s+ A4o+ K3s+ K9o+ Q6s+ Q9o+ J7s+ J9o+ T7s+ T9o 97s+ 86s+ 76s 65s 54s',
+  HU: '22+ A2s+ A2o+ K2s+ K2o+ Q2s+ Q2o+ J2s+ J4o+ T2s+ T6o+ 92s+ 96o+ 83s+ 85o+ 73s+ 75o+ 62s+ 64o+ 52s+ 54o 42s+ 32s',
 };
 
 const WIDER: Record<string, string> = {
@@ -119,29 +120,23 @@ const TIGHTER: Record<string, string> = {
   HJ: 'UTG+1',
   CO: 'MP',
   BTN: 'HJ',
-  SB: 'LJ',
-  HU: 'CO',
-};
-
-/** First-in all-in charts for roughly 7-13bb, close to equilibrium. */
-const PUSH_SPEC: Record<string, string> = {
-  UTG: '66+ A9s+ AJo+ KTs+ KQo QJs',
-  'UTG+1': '55+ A8s+ ATo+ KTs+ KQo QTs+ JTs',
-  MP: '44+ A7s+ A5s ATo+ KTs+ KQo QTs+ JTs T9s',
-  LJ: '33+ A3s+ A9o+ K9s+ KJo+ Q9s+ QJo J9s+ T9s',
-  HJ: '22+ A2s+ A8o+ K8s+ KTo+ Q9s+ QJo J9s+ T8s+ 98s',
-  CO: '22+ A2s+ A5o+ K6s+ KTo+ Q8s+ QTo+ J8s+ JTo T8s+ 97s+ 87s',
-  BTN: '22+ A2s+ A2o+ K2s+ K7o+ Q5s+ Q9o+ J7s+ J9o+ T7s+ T9o 97s+ 86s+ 76s 65s',
-  SB: '22+ A2s+ A2o+ K2s+ K4o+ Q2s+ Q8o+ J4s+ J8o+ T6s+ T8o+ 95s+ 98o 85s+ 87o 75s+ 64s+ 54s',
+  SB: 'HJ',
+  HU: 'BTN',
 };
 
 const NIT_OPEN = '88+ AJs+ AQo+ KQs';
 const VALUE_3BET = 'QQ+ AKs AKo AQs';
 const VALUE_3BET_LATE = 'TT+ AJs+ AQo+ KQs';
 const FLAT = '22+ A2s+ ATs+ AJo+ KTs+ KQo QTs+ JTs T9s 98s 87s 76s';
-const DEFEND = '22+ A2s+ A7o+ K8s+ KTo+ Q9s+ QJo J9s+ T8s+ 97s+ 87s 76s 65s 54s';
+/** Big blind calls against one raise, from the widest openers to the tightest. */
+const DEFEND = [
+  '22+ A2s+ A2o+ K2s+ K8o+ Q2s+ Q9o+ J6s+ J9o+ T6s+ T9o 96s+ 98o 85s+ 75s+ 64s+ 53s+ 43s',
+  '22+ A2s+ A7o+ A5o K4s+ KTo+ Q7s+ QTo+ J8s+ JTo T7s+ 97s+ 86s+ 75s+ 65s 54s',
+  '22+ A2s+ ATo+ K8s+ KJo+ Q9s+ QJo J9s+ T8s+ 98s 87s 76s 65s',
+  '22+ A9s+ A5s A4s AJo+ KTs+ KQo QTs+ JTs T9s 98s 87s',
+];
 const DEFEND_HU =
-  '22+ A2s+ A2o+ K2s+ K7o+ Q5s+ Q9o+ J7s+ J9o+ T7s+ T9o 96s+ 98o 86s+ 75s+ 64s+ 54s';
+  '22+ A2s+ A2o+ K2s+ K3o+ Q2s+ Q6o+ J2s+ J7o+ T4s+ T8o+ 95s+ 97o+ 84s+ 87o 74s+ 76o 63s+ 53s+ 43s';
 const STATION_CALL = '22+ A2s+ A5o+ K6s+ K9o+ Q8s+ Q9o+ J8s+ T8s+ 97s 86s 76s 65s 54s';
 
 const LATE = new Set(['CO', 'BTN', 'SB', 'HU']);
@@ -158,26 +153,38 @@ export function openRange(position: string, style: Style): Set<string> {
 }
 
 /** Hands to move all-in with when folded to at this depth. */
-export function pushRange(position: string, depthBb: number): Set<string> {
-  const seat = position === 'HU' ? 'SB' : PUSH_SPEC[position] ? position : 'MP';
-  if (depthBb > 7 || seat === 'SB') return rangeSet(PUSH_SPEC[seat]);
-  return rangeSet(PUSH_SPEC[seat === 'BTN' ? 'SB' : WIDER[seat]]);
+export function pushRange(position: string, depthBb: number, style: Style = 'tag'): Set<string> {
+  const chart = jamChart(position, depthBb);
+  // Below this depth waiting costs more than any style is worth.
+  if (depthBb <= 6) return chart;
+  return resize(chart, style === 'nit' ? 0.85 : style === 'lag' ? 1.15 : 1);
 }
 
-/** Hands to re-raise all-in over one open when too short to flat. */
-export function rejamRange(depthBb: number, late: boolean): Set<string> {
+/** Hands to re-raise all-in over one open when too short to play a raised pot. */
+export function rejamRange(depthBb: number, late: boolean, headsUp = false): Set<string> {
+  if (headsUp) {
+    return rangeSet(depthBb <= 18 ? '22+ A2s+ A7o+ K9s+ KTo+ QTs+ JTs' : '55+ A7s+ A5s A9o+ KTs+ KQo QJs');
+  }
   if (depthBb <= 13) {
     return rangeSet(late ? '44+ A7s+ A5s A9o+ KTs+ KQo QJs' : '77+ ATs+ AJo+ KQs');
   }
-  return rangeSet(late ? '77+ ATs+ A5s AJo+ KQs' : '99+ AQs+ AKo');
+  return rangeSet(late ? '88+ ATs+ A5s AJo+ KQs' : 'TT+ AQs+ AKo');
+}
+
+/** Calls in position at 13-25bb with hands that play well but not as an all-in. */
+export function shallowFlat(late: boolean, style: Style): Set<string> {
+  if (style === 'nit') return rangeSet('99 88 77 AJs ATs KQs');
+  return rangeSet(
+    late ? '22+ A9s A8s ATo KTs+ KQo QTs+ JTs T9s 98s' : '66+ AJs ATs AQo KJs+ QJs JTs',
+  );
 }
 
 /** What an opponent holds after putting in a very large preflop raise. */
 export function bigRaiseRange(position: string, sizeBb: number, raiseIndex: number): Set<string> {
   if (raiseIndex === 0) {
-    if (sizeBb <= 13) return pushRange(position, sizeBb);
-    if (sizeBb <= 25) return rangeSet('55+ A8s+ A5s ATo+ KTs+ KQo QJs JTs');
-    return rangeSet('88+ ATs+ AJo+ KQs');
+    if (sizeBb <= 25) return pushRange(position, sizeBb);
+    const wide = position === 'HU' || position === 'SB' || position === 'BTN';
+    return rangeSet(wide ? '55+ A8s+ ATo+ KTs+ KQo QJs' : '88+ ATs+ AJo+ KQs');
   }
   if (sizeBb <= 13) return rangeSet('66+ A8s+ ATo+ KTs+ KQo');
   if (sizeBb <= 25) return rangeSet('88+ ATs+ AJo+ KQs');
@@ -192,19 +199,35 @@ export function valueThreeBet(late = false): Set<string> {
 export function bluffThreeBet(position: string, style: Style): Set<string> {
   if (style === 'nit' || style === 'station') return new Set();
   const inPosition = position === 'BTN' || position === 'CO' || position === 'HJ';
-  const core = inPosition ? 'A5s A4s A3s 76s 65s KJo' : 'A5s A4s';
+  const inBlinds = position === 'SB' || position === 'BB' || position === 'HUBB';
+  let core = 'A5s A4s';
+  if (inPosition) core = 'A5s A4s A3s 76s 65s KJo';
+  if (inBlinds) core = 'A5s A4s A3s K9s Q9s J9s 87s 76s 65s KJo ATo';
   if (style === 'lag') return rangeSet(`${core} A2s 54s QJs JTs`);
   return rangeSet(core);
+}
+
+/** Hands a big blind calls with, by who raised and how much. */
+export function defendRange(raiser: string, sizeBb: number, style: Style): Set<string> {
+  let tier = 3;
+  if (raiser === 'BTN' || raiser === 'SB') tier = 0;
+  else if (raiser === 'CO' || raiser === 'HJ') tier = 1;
+  else if (raiser === 'LJ' || raiser === 'MP') tier = 2;
+  if (sizeBb > 3.2) tier += 1;
+  if (sizeBb > 4.5) tier += 1;
+  if (style === 'nit') tier += 1;
+  let spec = DEFEND[Math.min(tier, DEFEND.length - 1)];
+  if (raiser === 'HU' && sizeBb <= 4) spec = style === 'nit' ? DEFEND[0] : DEFEND_HU;
+  const base = rangeSet(spec);
+  const loose = style === 'station' ? union(base, rangeSet(STATION_CALL)) : base;
+  return minus(loose, rangeSet(VALUE_3BET));
 }
 
 /** Hands that just call one raise. The strongest hands re-raise instead, so they are left out. */
 export function flatRange(position: string, style: Style): Set<string> {
   let base: Set<string>;
   if (style === 'station') base = rangeSet(STATION_CALL);
-  else if (position === 'HUBB') base = rangeSet(style === 'nit' ? DEFEND : DEFEND_HU);
-  else if (style === 'nit') {
-    base = rangeSet(position === 'BB' ? '55+ A9s+ AJo+ KTs+ KQo QTs+ JTs T9s' : '77+ AQs AJs KQs QJs');
-  } else if (position === 'BB') base = rangeSet(DEFEND);
+  else if (style === 'nit') base = rangeSet('77+ AQs AJs KQs QJs');
   else if (style === 'lag') base = union(rangeSet(FLAT), rangeSet('A5o K9s 65s 54s T8s'));
   else base = rangeSet(FLAT);
   return minus(base, rangeSet(VALUE_3BET));
@@ -227,7 +250,23 @@ export const ISO_VALUE = '99+ ATs+ AJo+ KJs+ KQo';
 export const OVERLIMP = '22+ A2s+ KTs+ QTs+ JTs T9s 98s 87s 76s 65s';
 
 /** Response to a 3-bet, with extra 4-bet bluffs mixed in by the caller. */
-export function continueVsThreeBet(style: Style): { fourBet: Set<string>; call: Set<string> } {
+export function continueVsThreeBet(
+  style: Style,
+  position: string,
+): { fourBet: Set<string>; call: Set<string> } {
+  const plan = threeBetPlan(style);
+  if (style === 'nit') return plan;
+  // Wide openers have to keep going more often, or any two cards can 3-bet them.
+  if (position === 'HU') {
+    return { ...plan, call: union(plan.call, rangeSet('22+ A2s+ A8o+ K7s+ KTo+ Q8s+ QTo+ J8s+ JTo T8s+ 97s+ 87s 76s 65s')) };
+  }
+  if (isLate(position)) {
+    return { ...plan, call: union(plan.call, rangeSet('55+ A8s+ A5s A4s KTs+ KQo QTs+ J9s+ T9s 98s 87s')) };
+  }
+  return plan;
+}
+
+function threeBetPlan(style: Style): { fourBet: Set<string>; call: Set<string> } {
   if (style === 'nit') {
     return { fourBet: rangeSet('KK+ AKs'), call: rangeSet('QQ JJ TT AKo AQs AJs KQs') };
   }

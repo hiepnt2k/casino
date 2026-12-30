@@ -1,3 +1,5 @@
+import type { Reads } from './reads';
+
 export type Suit = 'hearts' | 'diamonds' | 'clubs' | 'spades';
 export type Rank =
   | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'T' | 'J' | 'Q' | 'K' | 'A';
@@ -72,6 +74,10 @@ export interface GameState {
   history: TableAction[];
   /** Player who has gone longest without voluntarily entering a pot. */
   nitId: number | null;
+  /** Habits the bots have picked up on in finished hands. */
+  reads: Reads;
+  /** Same, including the hand in progress. Becomes `reads` on the next deal. */
+  notes: Reads;
 }
 
 export const RANK_VALUES: Record<Rank, number> = {

@@ -3,6 +3,7 @@ import { BOT_NAMES } from './types';
 import { createDeck } from './deck';
 import { formatMoney } from './format';
 import { evaluateHand } from './handEvaluator';
+import { emptyReads, noteAction } from './reads';
 
 const STARTING_CHIPS = 10_000;
 const SMALL_BLIND = 50;
@@ -113,6 +114,8 @@ export function createInitialState(): GameState {
     runout: false,
     history: [],
     nitId: null,
+    reads: emptyReads(),
+    notes: emptyReads(),
   };
 }
 
@@ -207,6 +210,7 @@ export function startNewHand(prev: GameState): GameState {
     currentBet,
     minRaise: prev.bigBlind,
     handNumber: prev.handNumber + 1,
+    reads: prev.notes ?? emptyReads(),
     winners: [],
     lastAction: `Hand #${prev.handNumber + 1} — blinds posted.`,
     isHandOver: false,
@@ -349,8 +353,19 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
         ? 'call'
         : 'check';
 
+  const entry: TableAction = {
+    playerId: me.id,
+    street: state.street,
+    kind,
+    to: me.betThisStreet,
+    paid: me.betThisStreet - beforeBet,
+    facing: Math.max(0, state.currentBet - beforeBet),
+    pot: state.pot,
+  };
+
   let next: GameState = {
     ...state,
+    notes: noteAction(state, state.players[idx], entry),
     players,
     pot,
     runout: false,
@@ -358,18 +373,7 @@ export function applyAction(state: GameState, action: ActionResult): GameState {
     minRaise,
     lastAction,
     waitingForHuman: false,
-    history: [
-      ...(state.history ?? []),
-      {
-        playerId: me.id,
-        street: state.street,
-        kind,
-        to: me.betThisStreet,
-        paid: me.betThisStreet - beforeBet,
-        facing: Math.max(0, state.currentBet - beforeBet),
-        pot: state.pot,
-      },
-    ],
+    history: [...(state.history ?? []), entry],
   };
 
   if (onlyOneLeft(players)) {
