@@ -521,6 +521,126 @@
   }
 }
 
+/* Baccarat: hands over the bets, or beside them on short tables. */
+.bac-road {
+  display: flex;
+}
+
+@media (max-height: 640px) {
+  .bac-road {
+    display: none;
+  }
+}
+
+.bac-felt {
+  container: felt / size;
+}
+
+.bac-layout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 60px auto;
+  gap: 4px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 10px 12px 14px;
+}
+
+.bac-cards {
+  zoom: 1.3;
+}
+
+.bac-spot {
+  height: 58px;
+}
+
+.bac-spot[data-main='true'] {
+  height: 92px;
+}
+
+.bac-won {
+  box-shadow: 0 0 0 2px #f0d78c, 0 0 22px rgba(240, 215, 140, 0.55);
+}
+
+@container felt (max-width: 640px) or (max-height: 460px) {
+  .bac-layout {
+    grid-template-rows: minmax(0, 1fr) 48px auto;
+    padding: 8px 8px 10px;
+  }
+
+  .bac-cards {
+    zoom: 1;
+  }
+
+  .bac-spot {
+    height: 50px;
+  }
+
+  .bac-spot[data-main='true'] {
+    height: 74px;
+  }
+
+  /* Side bets are too small for chips: the amount takes the place of the odds. */
+  .bac-spot:not([data-main]) {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .bac-spot:not([data-main]) .bac-spot-name {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .bac-spot:not([data-main]) .bac-spot-bet {
+    position: static;
+    width: auto;
+  }
+
+  .bac-spot:not([data-main]) .bac-spot-chips,
+  .bac-spot:not([data-main])[data-bet='true'] .bac-spot-pays {
+    display: none;
+  }
+}
+
+@container felt (max-width: 340px) or (max-height: 330px) {
+  .bac-cards {
+    zoom: 0.85;
+  }
+}
+
+/* Phones held sideways. */
+@container felt (max-height: 300px) and (min-width: 560px) {
+  .bac-layout {
+    grid-template: minmax(0, 1fr) 36px / 1fr 1.15fr;
+    column-gap: 16px;
+    max-width: none;
+  }
+
+  .bac-hands {
+    grid-area: 1 / 1;
+  }
+
+  .bac-result {
+    grid-area: 2 / 1;
+  }
+
+  .bac-spots {
+    grid-area: 1 / 2 / 3 / 3;
+    align-content: center;
+  }
+
+  .bac-cards {
+    zoom: 0.62;
+  }
+
+  .bac-spot {
+    height: 46px;
+  }
+
+  .bac-spot[data-main='true'] {
+    height: 60px;
+  }
+}
+
 /* Slots: square cells, as big as the space left by the sign, the frame and the number panel. */
 .slots-stage {
   container: slots / size;

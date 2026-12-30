@@ -58,6 +58,23 @@ export function BlackjackLogo({ className }: { className?: string }) {
   );
 }
 
+/** A natural nine: a nine and a king, with the winning total on a chip. */
+export function BaccaratLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 80 80" className={className} aria-hidden>
+      <Card rank="9" suit={HEART} color={RED} transform="translate(26 36) rotate(-12) scale(1.15)" />
+      <Card rank="K" suit={SPADE} color={INK} transform="translate(48 36) rotate(9) scale(1.15)" />
+      <circle cx="59" cy="61.5" r="16" fill="#000" opacity="0.35" />
+      <circle cx="59" cy="60" r="16" fill="#e4c36a" />
+      <path d="M59 47a13 13 0 0 0 0 26z" fill="#1d4f9c" />
+      <path d="M59 47a13 13 0 0 1 0 26z" fill="#a32834" />
+      <text x="59" y="66" textAnchor="middle" fill="#fffaf0" fontSize="17" fontWeight="800">
+        9
+      </text>
+    </svg>
+  );
+}
+
 /** A slot machine showing three sevens. */
 export function SlotsLogo({ className }: { className?: string }) {
   return (

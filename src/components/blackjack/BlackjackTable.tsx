@@ -13,13 +13,9 @@ import { formatMoney } from '@/lib/poker/format';
 import { useBlackjackStore } from '@/stores/blackjackStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { OutOfMoney } from '../OutOfMoney';
+import { BLUE, GOLD, PLAIN, RED, button, focus } from '../tableButtons';
 import { CHIP_VALUES, Chip, ChipStack, formatChips } from './Chip';
 import { DealerHand, PlayerHand } from './HandView';
-
-const GOLD = 'bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408]';
-const BLUE = 'bg-[linear-gradient(180deg,#3c516e,#24344c)] text-[#f4f7fb]';
-const RED = 'bg-[linear-gradient(180deg,#9a3d3d,#6e2424)] text-white';
-const PLAIN = 'border border-[#e4c36a]/35 text-[#e7dcc8] enabled:hover:border-[#e4c36a]';
 
 const ACTIONS: { id: BjAction; label: string; hotkey: string; tone: string }[] = [
   { id: 'hit', label: 'Hit', hotkey: 'H', tone: GOLD },
@@ -208,9 +204,6 @@ export function BlackjackTable() {
     </div>
   );
 }
-
-const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]';
-const button = `min-h-11 cursor-pointer rounded-xl px-5 text-[0.95rem] font-extrabold transition enabled:hover:brightness-110 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-30 ${focus}`;
 
 /** House rules printed on the felt, curved like a real table. */
 function TableRules() {

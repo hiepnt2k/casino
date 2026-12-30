@@ -8,7 +8,7 @@ import { formatMoney } from '@/lib/poker/format';
 import { BUY_IN } from '@/lib/poker/gameEngine';
 import { isSeated, usePokerStore } from '@/stores/pokerStore';
 import { isBroke, useWalletStore } from '@/stores/walletStore';
-import { BlackjackLogo, PokerLogo, SlotsLogo } from './GameLogos';
+import { BaccaratLogo, BlackjackLogo, PokerLogo, SlotsLogo } from './GameLogos';
 import { OutOfMoney } from './OutOfMoney';
 
 const games = [
@@ -24,6 +24,13 @@ const games = [
     Logo: BlackjackLogo,
     name: 'Blackjack',
     details: ['You vs the dealer', 'Split', 'Double', 'Insurance'],
+    buyIn: 0,
+  },
+  {
+    href: '/baccarat',
+    Logo: BaccaratLogo,
+    name: 'Baccarat',
+    details: ['Player', 'Banker', 'Tie', 'Pairs', 'No commission'],
     buyIn: 0,
   },
   {
@@ -84,14 +91,14 @@ export function GameList() {
           <OutOfMoney />
         </div>
       )}
-      <ul className="mt-8 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="mt-8 grid list-none gap-4 [@media(max-height:600px)]:mt-5 [@media(max-height:600px)]:gap-3 p-0 md:grid-cols-2">
         {games.map((game) => {
           const resume = hydrated && inPlay?.href === game.href;
           const locked = hydrated && balance < game.buyIn && !seated;
           return (
-            <li key={game.href} className="min-w-0 md:max-xl:last:odd:col-span-2">
+            <li key={game.href} className="min-w-0">
               <Card href={locked ? null : game.href}>
-                <game.Logo className="size-16 shrink-0 transition duration-200 group-hover:scale-105 sm:size-[72px]" />
+                <game.Logo className="size-16 shrink-0 transition duration-200 group-hover:scale-105 sm:size-[72px] [@media(max-height:600px)]:size-[52px]" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-2xl leading-none font-bold sm:text-3xl">{game.name}</span>
                   <span className="mt-1 block text-sm text-[#a89b86]">
@@ -126,7 +133,7 @@ export function GameList() {
 }
 
 const card =
-  'flex h-full items-center gap-3 rounded-2xl border border-[#e4c36a]/30 bg-[rgba(16,18,24,0.82)] p-3 shadow-[0_16px_40px_rgba(0,0,0,0.35)] sm:p-4';
+  'flex h-full items-center gap-3 rounded-2xl border border-[#e4c36a]/30 bg-[rgba(16,18,24,0.82)] p-3 shadow-[0_16px_40px_rgba(0,0,0,0.35)] sm:p-4 [@media(max-height:600px)]:px-3 [@media(max-height:600px)]:py-2';
 
 /** A card without a destination cannot be opened. */
 function Card({ href, children }: { href: string | null; children: ReactNode }) {
