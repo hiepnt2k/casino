@@ -1,20 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import {
   MIN_BET,
   STARTING_BANKROLL,
-  act,
   availableActions,
-  createBjState,
-  dealHand,
-  dealerStep,
-  decideInsurance,
-  nextBet,
   type BjAction,
   type BjState,
 } from '@/lib/blackjack/engine';
+import { useHydrated } from '@/hooks/useHydrated';
+import { useBlackjackStore } from '@/stores/blackjackStore';
 import { CHIP_VALUES, Chip, ChipStack, formatChips } from './Chip';
 import { DealerHand, PlayerHand } from './HandView';
 
@@ -32,8 +28,8 @@ const ACTIONS: { id: BjAction; label: string; hotkey: string; tone: string }[] =
 ];
 
 export function BlackjackTable() {
-  const [state, setState] = useState<BjState>(() => createBjState());
-  const [wager, setWager] = useState(50);
+  const hydrated = useHydrated();
+  const { game: state, wager, setWager, deal, play, insure, dealerMove, changeBet, rebuy } = useBlackjackStore();
 
   const allowed = availableActions(state);
   const settled = state.phase === 'settled';
@@ -46,11 +42,9 @@ export function BlackjackTable() {
     if (state.phase !== 'dealer') return;
     // Give the last dealt cards time to land before the hole card turns.
     const wait = state.dealerHoleHidden ? 1000 : 750;
-    const t = window.setTimeout(() => setState(dealerStep), wait);
+    const t = window.setTimeout(dealerMove, wait);
     return () => window.clearTimeout(t);
-  }, [state]);
-
-  const play = useCallback((action: BjAction) => setState((current) => act(current, action)), []);
+  }, [state, dealerMove]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -62,11 +56,8 @@ export function BlackjackTable() {
     return () => window.removeEventListener('keydown', onKey);
   }, [play]);
 
-  const deal = () => setState((current) => dealHand(nextBet(current), bet));
-  const rebuy = () => {
-    setState(createBjState());
-    setWager(50);
-  };
+  // The saved game is only known in the browser.
+  if (!hydrated) return <div className="h-dvh bg-[#090b10]" />;
 
   return (
     <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-[#090b10] text-[#f6f1e7]">
@@ -163,7 +154,7 @@ export function BlackjackTable() {
               <button type="button" className={`${button} ${PLAIN}`} disabled={bet === maxBet} onClick={() => setWager(maxBet)}>
                 Max
               </button>
-              <button type="button" className={`${button} ${GOLD} min-w-[104px]`} disabled={bet < MIN_BET} onClick={deal}>
+              <button type="button" className={`${button} ${GOLD} min-w-[104px]`} disabled={bet < MIN_BET} onClick={() => deal(bet)}>
                 {bet < MIN_BET ? `Min ${MIN_BET}` : `Deal ${formatChips(bet)}`}
               </button>
             </div>
@@ -172,10 +163,10 @@ export function BlackjackTable() {
 
         {state.phase === 'insurance' && (
           <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" className={`${button} ${BLUE}`} onClick={() => setState((s) => decideInsurance(s, true))}>
+            <button type="button" className={`${button} ${BLUE}`} onClick={() => insure(true)}>
               Insure for {formatChips(state.hands[0].bet / 2)}
             </button>
-            <button type="button" className={`${button} ${GOLD}`} onClick={() => setState((s) => decideInsurance(s, false))}>
+            <button type="button" className={`${button} ${GOLD}`} onClick={() => insure(false)}>
               No insurance
             </button>
           </div>
@@ -201,11 +192,11 @@ export function BlackjackTable() {
 
         {settled && !broke && (
           <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" className={`${button} ${PLAIN}`} onClick={() => setState(nextBet)}>
+            <button type="button" className={`${button} ${PLAIN}`} onClick={changeBet}>
               Change bet
             </button>
             {bet >= MIN_BET && (
-              <button type="button" className={`${button} ${GOLD}`} onClick={deal}>
+              <button type="button" className={`${button} ${GOLD}`} onClick={() => deal(bet)}>
                 Deal again for {formatChips(bet)}
               </button>
             )}

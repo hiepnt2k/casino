@@ -1,18 +1,20 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { formatMoney, formatPlace } from '@/lib/poker/format';
 import type { GameState } from '@/lib/poker/types';
 
 /** Payouts by place, opened from the header. Places already taken show who took them. */
-export function PrizeLadder({ state }: { state: GameState }) {
+export function PrizeLadder({ state, onRestart }: { state: GameState; onRestart: () => void }) {
   const box = useRef<HTMLDetailsElement>(null);
+  const [confirming, setConfirming] = useState(false);
   const left = state.players.length - state.finishes.filter((f) => f.place > 1).length;
 
   return (
     <details
       ref={box}
       className="relative"
+      onToggle={() => setConfirming(false)}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && box.current) box.current.open = false;
       }}
@@ -44,6 +46,24 @@ export function PrizeLadder({ state }: { state: GameState }) {
             );
           })}
         </ol>
+        {state.handNumber > 0 && (
+          <button
+            type="button"
+            className="mt-2 min-h-10 w-full cursor-pointer rounded-xl border border-[#e4c36a]/45 font-bold text-[#f0d78c] hover:border-[#e4c36a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]"
+            // Safari does not focus clicked buttons, and losing focus closes this box before the click lands.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (!confirming) {
+                setConfirming(true);
+                return;
+              }
+              onRestart();
+              if (box.current) box.current.open = false;
+            }}
+          >
+            {confirming ? 'Start over? Press again' : 'New game'}
+          </button>
+        )}
       </div>
     </details>
   );

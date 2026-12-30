@@ -1,13 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { GameState } from '@/lib/poker/types';
-import { applyAction, createInitialState, handsToNextLevel, resumeRunout, seatRole, startNewHand } from '@/lib/poker/gameEngine';
-import { decideBotAction } from '@/lib/poker/ai';
+import { useCallback, useEffect, type CSSProperties } from 'react';
+import { handsToNextLevel, seatRole } from '@/lib/poker/gameEngine';
 import { formatChips } from '@/lib/poker/format';
 import { evaluateHand } from '@/lib/poker/handEvaluator';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { usePokerStore } from '@/stores/pokerStore';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
@@ -48,24 +47,15 @@ function spot(wide: WidePoint): CSSProperties {
 
 export function GameTable() {
   const phone = useMediaQuery(PHONE);
-  const [state, setState] = useState<GameState>(() => createInitialState());
-  const turnKey = useRef(0);
+  const { game: state, deal: onDeal, restart: onRestart, act, advance } = usePokerStore();
   const hero = state.players[0];
   const heroWatching = hero.isFolded || hero.chips <= 0;
 
   useEffect(() => {
     if (state.isHandOver || state.waitingForHuman) return;
 
-    const key = ++turnKey.current;
-
     if (state.runout) {
-      const t = window.setTimeout(() => {
-        setState((current) => {
-          if (key !== turnKey.current) return current;
-          if (!current.runout || current.isHandOver) return current;
-          return resumeRunout(current);
-        });
-      }, 1700);
+      const t = window.setTimeout(() => advance(state), 1700);
       return () => window.clearTimeout(t);
     }
 
@@ -74,27 +64,14 @@ export function GameTable() {
 
     // Nobody wants to wait on a hand they already folded.
     const delay = heroWatching ? 600 : 1100 + Math.random() * 900;
-    const t = setTimeout(() => {
-      setState((current) => {
-        if (key !== turnKey.current) return current;
-        if (current.isHandOver || current.waitingForHuman) return current;
-        const cur = current.players[current.currentPlayerIndex];
-        if (!cur || cur.isHuman || cur.id !== bot.id) return current;
-        return applyAction(current, decideBotAction(current, cur));
-      });
-    }, delay);
-    return () => clearTimeout(t);
-  }, [state, heroWatching]);
+    const t = window.setTimeout(() => advance(state), delay);
+    return () => window.clearTimeout(t);
+  }, [state, heroWatching, advance]);
 
-  const onDeal = useCallback(() => setState((s) => startNewHand(s)), []);
-  const onRestart = useCallback(() => setState(createInitialState()), []);
-  const onFold = useCallback(() => setState((s) => applyAction(s, { type: 'fold' })), []);
-  const onCheck = useCallback(() => setState((s) => applyAction(s, { type: 'check' })), []);
-  const onCall = useCallback(() => setState((s) => applyAction(s, { type: 'call' })), []);
-  const onRaise = useCallback(
-    (amount: number) => setState((s) => applyAction(s, { type: 'raise', amount })),
-    [],
-  );
+  const onFold = useCallback(() => act({ type: 'fold' }), [act]);
+  const onCheck = useCallback(() => act({ type: 'check' }), [act]);
+  const onCall = useCallback(() => act({ type: 'call' }), [act]);
+  const onRaise = useCallback((amount: number) => act({ type: 'raise', amount }), [act]);
 
   const started = state.handNumber > 0;
   const showdown = state.isHandOver && started;
@@ -151,6 +128,7 @@ export function GameTable() {
     return (
       <PhoneTable
         {...betting}
+        onRestart={onRestart}
         started={started}
         winningCards={winningCards}
         heroHand={heroHand}
@@ -194,7 +172,7 @@ export function GameTable() {
               <Stat label="Nit" value={nit ?? '—'} />
             </div>
           </dl>
-          <PrizeLadder state={state} />
+          <PrizeLadder state={state} onRestart={onRestart} />
         </div>
       </header>
 

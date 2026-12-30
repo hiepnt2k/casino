@@ -28,6 +28,7 @@ const HERO_BET: Point = [50, 73];
 const at = ([x, y]: Point) => ({ left: `${x}%`, top: `${y}%` });
 
 interface Props extends BettingProps {
+  onRestart: () => void;
   started: boolean;
   winningCards: Set<string>;
   heroHand?: string;
@@ -36,7 +37,7 @@ interface Props extends BettingProps {
 }
 
 /** The table drawn for a phone held upright: avatars on the rail, big cards, buttons under the thumb. */
-export function PhoneTable({ started, winningCards, heroHand, finish, tableButton, ...betting }: Props) {
+export function PhoneTable({ onRestart, started, winningCards, heroHand, finish, tableButton, ...betting }: Props) {
   const { state } = betting;
   const [hero, ...opponents] = state.players;
   const showdown = state.isHandOver && started;
@@ -67,7 +68,7 @@ export function PhoneTable({ started, winningCards, heroHand, finish, tableButto
             </span>
           )}
         </p>
-        <PrizeLadder state={state} />
+        <PrizeLadder state={state} onRestart={onRestart} />
       </header>
 
       <main className="phone-stage relative min-h-0 flex-1">
