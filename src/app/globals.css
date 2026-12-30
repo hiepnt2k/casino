@@ -521,6 +521,360 @@
   }
 }
 
+/* Slots: square cells, as big as the space left by the sign, the frame and the number panel. */
+.slots-stage {
+  container: slots / size;
+}
+
+.slots-machine {
+  --frame: clamp(15px, 3cqw, 26px);
+  --sign: clamp(46px, 11cqh, 74px);
+  --panel: clamp(46px, 10cqh, 64px);
+  --cell: min(
+    calc((100cqw - 2 * var(--frame) - 24px) / 5),
+    calc((100cqh - 2 * var(--frame) - var(--sign) - var(--panel) - 24px) / 3),
+    150px
+  );
+}
+
+/* Brushed gold rim around lacquer. */
+.slots-cabinet {
+  padding: var(--frame);
+  border: 4px solid transparent;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255, 120, 120, 0.35), transparent) padding-box,
+    linear-gradient(180deg, #a3142b, #5a0716 60%, #37040d) padding-box,
+    linear-gradient(135deg, #fff2b8, #c98a14 22%, #ffe48a 40%, #8a5a0c 60%, #f5c840 80%, #fff2b8) border-box;
+  box-shadow:
+    0 0 50px rgba(255, 60, 60, 0.28),
+    0 24px 50px rgba(0, 0, 0, 0.65);
+}
+
+.is-free .slots-cabinet {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(214, 150, 255, 0.45), transparent) padding-box,
+    linear-gradient(180deg, #6b1fb8, #350b66 60%, #1d0540) padding-box,
+    linear-gradient(135deg, #fff2b8, #c98a14 22%, #ffe48a 40%, #8a5a0c 60%, #f5c840 80%, #fff2b8) border-box;
+  box-shadow:
+    0 0 70px rgba(170, 80, 255, 0.5),
+    0 24px 50px rgba(0, 0, 0, 0.65);
+}
+
+/* The lit sign stands on the cabinet. */
+.slots-sign {
+  height: var(--sign);
+  margin-bottom: -4px;
+  padding: 0 clamp(28px, 7cqw, 72px);
+  border: 4px solid transparent;
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / 70% 70% 0 0;
+  background:
+    radial-gradient(ellipse at 50% 100%, #7a0f3a, #22040f 75%) padding-box,
+    linear-gradient(135deg, #fff2b8, #c98a14 30%, #ffe48a 50%, #8a5a0c 70%, #fff2b8) border-box;
+}
+
+.slots-sign span {
+  font-size: calc(var(--sign) * 0.56);
+  color: #fff4cf;
+  text-shadow:
+    0 0 6px #ffcf5a,
+    0 0 16px #ff8a1f,
+    0 0 34px #ff2d55;
+}
+
+.is-free .slots-sign span {
+  text-shadow:
+    0 0 6px #e7b8ff,
+    0 0 16px #b45cff,
+    0 0 34px #7a1fff;
+}
+
+/* Bulbs run around the frame: two sets, a step apart, lit in turn. */
+.slots-bulbs,
+.slots-bulbs::before,
+.slots-bulbs::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.slots-bulbs {
+  --step: calc(var(--frame) * 2);
+}
+
+.slots-bulbs::before,
+.slots-bulbs::after {
+  --at: 25%;
+  --bulb-x: radial-gradient(circle at var(--at) 50%, #fffdf0 0 12%, #ffc53d 17%, rgba(255, 140, 20, 0.45) 21%, transparent 36%);
+  --bulb-y: radial-gradient(circle at 50% var(--at), #fffdf0 0 12%, #ffc53d 17%, rgba(255, 140, 20, 0.45) 21%, transparent 36%);
+  content: '';
+  background:
+    var(--bulb-x) top / var(--step) var(--frame) round no-repeat,
+    var(--bulb-x) bottom / var(--step) var(--frame) round no-repeat,
+    var(--bulb-y) left / var(--frame) var(--step) no-repeat round,
+    var(--bulb-y) right / var(--frame) var(--step) no-repeat round;
+  animation: slots-blink 1.4s steps(1) infinite;
+}
+
+.slots-bulbs::after {
+  --at: 75%;
+  animation-delay: -0.7s;
+}
+
+.is-spinning .slots-bulbs::before,
+.is-spinning .slots-bulbs::after {
+  animation-duration: 0.5s;
+}
+
+.is-spinning .slots-bulbs::after {
+  animation-delay: -0.25s;
+}
+
+.is-winning .slots-bulbs::before,
+.is-winning .slots-bulbs::after {
+  animation-duration: 0.24s;
+}
+
+.is-winning .slots-bulbs::after {
+  animation-delay: -0.12s;
+}
+
+@keyframes slots-blink {
+  50% {
+    opacity: 0.28;
+  }
+}
+
+.slots-rim {
+  padding: 3px;
+  border-radius: 11px;
+  background: linear-gradient(160deg, #fff2b8, #a56f10 30%, #ffe48a 55%, #7a4b06 80%, #f5c840);
+}
+
+.slots-window {
+  height: calc(var(--cell) * 3);
+}
+
+.slots-reel {
+  background: linear-gradient(90deg, #0d0618, #2c1650 28%, #3a1d68 50%, #2c1650 72%, #0d0618);
+}
+
+.slots-reel + .slots-reel {
+  box-shadow: inset 2px 0 0 #b9851c;
+}
+
+/* Curved drums behind glass: dark top and bottom, one soft streak of light. */
+.slots-glass {
+  background:
+    linear-gradient(180deg, rgba(4, 1, 10, 0.8), rgba(4, 1, 10, 0) 15%, rgba(4, 1, 10, 0) 85%, rgba(4, 1, 10, 0.8)),
+    linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.07) 38%, rgba(255, 255, 255, 0.02) 50%, transparent 51%);
+}
+
+.slots-win {
+  background: radial-gradient(circle, rgba(255, 214, 90, 0.6), rgba(255, 160, 30, 0.16) 60%, transparent 75%);
+}
+
+.slots-win > svg {
+  filter: drop-shadow(0 0 6px rgba(255, 220, 120, 0.9));
+  animation: slots-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes slots-pulse {
+  to {
+    transform: scale(1.14);
+  }
+}
+
+.slots-strip {
+  animation: slots-spin 1s both;
+}
+
+@keyframes slots-spin {
+  from {
+    transform: translateY(calc(var(--cell) * var(--travel) * -1));
+    animation-timing-function: cubic-bezier(0.3, 0.45, 0.45, 1);
+  }
+  86% {
+    transform: translateY(calc(var(--cell) * 0.14));
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: none;
+  }
+}
+
+.slots-panel {
+  /* Never wider than the reels. */
+  width: 0;
+  min-width: 100%;
+  height: var(--panel);
+  padding-top: calc(var(--frame) * 0.45);
+}
+
+.slots-led {
+  border: 1px solid #8a5a0c;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #060205, #1c0609);
+  box-shadow: inset 0 2px 8px #000;
+}
+
+.slots-led dt {
+  font-size: calc(var(--panel) * 0.19);
+}
+
+.slots-led dd {
+  font-size: calc(var(--panel) * 0.4);
+  color: #ff5a3c;
+  text-shadow: 0 0 10px rgba(255, 70, 40, 0.8);
+}
+
+/* Pull handle, only where the cabinet leaves room beside it. */
+.slots-lever {
+  display: none;
+  --arm: 150px;
+}
+
+@container slots (min-width: 960px) and (min-height: 420px) {
+  .slots-lever {
+    display: block;
+  }
+}
+
+.slots-arm {
+  height: var(--arm);
+  transform-origin: bottom;
+  background: linear-gradient(90deg, #6d7480, #f4f7fb 45%, #8d95a3);
+}
+
+.slots-knob {
+  background: radial-gradient(circle at 35% 28%, #ffc2b8, #e3122f 38%, #6d0214);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+}
+
+.is-spinning .slots-arm {
+  animation: slots-arm 0.75s ease-in-out;
+}
+
+.is-spinning .slots-knob {
+  animation: slots-knob 0.75s ease-in-out;
+}
+
+@keyframes slots-arm {
+  45% {
+    transform: scaleY(-0.6);
+  }
+}
+
+@keyframes slots-knob {
+  45% {
+    transform: translateY(calc(var(--arm) * 1.6));
+  }
+}
+
+.slots-big-win {
+  animation: slots-big-win 2.1s both;
+}
+
+@keyframes slots-big-win {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  22%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.slots-chip {
+  --size: clamp(42px, 13vw, 56px);
+  width: var(--size);
+  height: var(--size);
+  font-size: calc(var(--size) * 0.27);
+}
+
+.slots-spin-button {
+  width: 92px;
+  height: 92px;
+  border: 5px solid transparent;
+  background:
+    radial-gradient(ellipse 70% 42% at 50% 20%, rgba(255, 255, 255, 0.6), transparent) padding-box,
+    radial-gradient(circle at 50% 35%, #ff4b52, #c70f28 55%, #6d0214) padding-box,
+    linear-gradient(135deg, #fff2b8, #c98a14 30%, #ffe48a 50%, #8a5a0c 75%, #fff2b8) border-box;
+  box-shadow:
+    0 0 26px rgba(255, 60, 60, 0.45),
+    0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-height: 600px) {
+  .slots-spin-button {
+    width: 76px;
+    height: 76px;
+  }
+}
+
+@media (max-height: 500px) {
+  .slots-header {
+    padding-block: 2px;
+  }
+
+  .slots-machine {
+    --frame: 14px;
+    --sign: 0px;
+    --panel: 34px;
+  }
+
+  .slots-sign {
+    display: none;
+  }
+
+  .slots-led dd {
+    font-size: 17px;
+  }
+
+  .slots-led dt {
+    font-size: 11px;
+  }
+
+  .slots-spin-button {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* Phones held sideways: controls move beside the machine. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .slots-body {
+    flex-direction: row;
+  }
+
+  .slots-controls {
+    width: 212px;
+    justify-content: center;
+    margin: 0;
+    padding: 0 12px 0 0;
+  }
+
+  .slots-controls > p {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .slots-buttons {
+    flex-direction: column;
+    gap: 14px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

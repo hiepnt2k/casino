@@ -1,6 +1,6 @@
 # Casino
 
-Web casino with Texas Hold'em and Blackjack. Built with Next.js and Tailwind CSS.
+Web casino with Texas Hold'em, Blackjack and Slots. Built with Next.js and Tailwind CSS.
 
 ## Run
 

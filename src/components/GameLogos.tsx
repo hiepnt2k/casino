@@ -1,6 +1,6 @@
-const SPADE =
+export const SPADE =
   'M12 2C9 6 4 9 4 13.5A4.2 4.2 0 0 0 11 16.6C10.8 18.8 10 20.4 8.5 22h7c-1.5-1.6-2.3-3.2-2.5-5.4A4.2 4.2 0 0 0 20 13.5C20 9 15 6 12 2z';
-const HEART = 'M12 21C6 16 3 12.5 3 8.8A4.8 4.8 0 0 1 12 6.4 4.8 4.8 0 0 1 21 8.8C21 12.5 18 16 12 21z';
+export const HEART = 'M12 21C6 16 3 12.5 3 8.8A4.8 4.8 0 0 1 12 6.4 4.8 4.8 0 0 1 21 8.8C21 12.5 18 16 12 21z';
 
 const RED = '#c81e3a';
 const INK = '#1c1915';
@@ -54,6 +54,25 @@ export function BlackjackLogo({ className }: { className?: string }) {
       <text x="59" y="65.6" textAnchor="middle" fill="#f0d78c" fontSize="16" fontWeight="800">
         21
       </text>
+    </svg>
+  );
+}
+
+/** A slot machine showing three sevens. */
+export function SlotsLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 80 80" className={className} aria-hidden>
+      <path d="M68 47V25" stroke="#cdbb95" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="68" cy="22" r="6" fill="#c81e3a" stroke="#f7f0e0" strokeWidth="1" />
+      <path d="M14 26a22 18 0 0 1 44 0z" fill="#e4c36a" />
+      <rect x="8" y="23" width="56" height="47" rx="7" fill="#8c1b23" stroke="#e4c36a" strokeWidth="2" />
+      <rect x="13" y="31" width="46" height="23" rx="3" fill="#fffaf0" stroke="#e4c36a" strokeWidth="1.5" />
+      <path d="M28.3 31v23M43.7 31v23" stroke="#cdbb95" strokeWidth="1.2" />
+      {[20.7, 36, 51.3].map((x) => (
+        <path key={x} d="M-5-7.500H5v3.500C1.5-0.5 0.5 3 0.3 7.500H-3.500C-3 3-1.5-0.5 1-4H-5z" fill="#c81e3a" transform={`translate(${x} 42.5)`} />
+      ))}
+      <rect x="22" y="60" width="28" height="4.5" rx="2.2" fill="#1a1408" />
+      <path d="M23 20h26" stroke="#8c1b23" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="0.1 6.4" />
     </svg>
   );
 }
