@@ -95,6 +95,15 @@
   transform: none;
 }
 
+/* Once the hero is out it takes the corner the action chip leaves empty. */
+.poker-start.is-watching {
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+  left: auto;
+  transform: none;
+}
+
 .poker-message {
   top: 55%;
   width: 340px;
@@ -260,8 +269,11 @@
 
   /* Uses the strip, which is empty between hands. */
   .poker-start,
-  .poker-start.is-next {
+  .poker-start.is-next,
+  .poker-start.is-watching {
     top: calc(100% + 60px);
+    right: auto;
+    bottom: auto;
     left: 50%;
     transform: translateX(-50%);
   }
@@ -325,8 +337,11 @@
   }
 
   .poker-start,
-  .poker-start.is-next {
+  .poker-start.is-next,
+  .poker-start.is-watching {
     top: 45%;
+    right: auto;
+    bottom: auto;
     left: calc(100% + 119px);
   }
 

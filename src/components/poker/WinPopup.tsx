@@ -4,7 +4,7 @@ import type { Finish, GameState, Player } from '@/lib/poker/types';
 interface Props {
   winners: GameState['winners'];
   players: Player[];
-  /** Set once the human's tournament is over. */
+  /** A place worth announcing: the human's own, or the champion's. */
   finish?: Finish;
 }
 
@@ -12,6 +12,7 @@ interface Props {
 export function WinPopup({ winners, players, finish }: Props) {
   if (winners.length === 0) return null;
   const [first] = winners;
+  const finisher = players.find((p) => p.id === finish?.playerId);
 
   return (
     <div
@@ -30,7 +31,7 @@ export function WinPopup({ winners, players, finish }: Props) {
       ))}
       {finish && (
         <p className="m-0 mt-1 border-t border-[#f0d78c]/30 pt-1 text-sm font-bold whitespace-nowrap text-[#f0d78c]">
-          You finished {formatPlace(finish.place)}: {formatMoney(finish.prize)}
+          {finisher?.isHuman ? `You finished ${formatPlace(finish.place)}` : `${finisher?.name} wins`}: {formatMoney(finish.prize)}
         </p>
       )}
     </div>

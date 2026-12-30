@@ -98,8 +98,20 @@ export function GameTable() {
   const winningCards = new Set(
     showdown ? state.winners.flatMap((w) => w.cards ?? []).map((card) => `${card.rank}${card.suit}`) : [],
   );
-  const canDeal = hero.chips > 0 && state.players.filter((p) => p.chips > 0).length >= 2;
+  const canDeal = state.players.filter((p) => p.chips > 0).length >= 2;
   const dealReady = state.isHandOver && canDeal;
+  const heroFinish = state.finishes.find((f) => f.playerId === hero.id);
+  const bustedThisHand = heroFinish !== undefined && hero.holeCards.length > 0;
+  /** Out of the tournament while the others play on. */
+  const watching = heroFinish !== undefined && (canDeal || !state.isHandOver);
+
+  // The table deals itself once the human is out, with a longer pause to read the result.
+  useEffect(() => {
+    if (!watching || !dealReady) return;
+    const t = window.setTimeout(onDeal, bustedThisHand ? 6000 : 2800);
+    return () => window.clearTimeout(t);
+  }, [watching, dealReady, bustedThisHand, onDeal]);
+
   useEffect(() => {
     if (!dealReady) return;
     const onKey = (event: KeyboardEvent) => {
@@ -115,9 +127,13 @@ export function GameTable() {
   }, [dealReady, onDeal]);
 
   const levelIn = handsToNextLevel(state);
-  const heroFinish = state.finishes.find((f) => f.playerId === hero.id);
+  const champion = canDeal ? undefined : state.finishes.find((f) => f.place === 1);
+  const resultLine = bustedThisHand ? heroFinish : champion;
+  const offersDeal = canDeal && !watching;
   let dealLabel = started ? 'Next hand' : 'Deal cards';
-  if (!canDeal) dealLabel = 'New game';
+  if (!offersDeal) dealLabel = 'New game';
+  let dealSpot = started ? 'is-next' : '';
+  if (watching) dealSpot = 'is-watching';
   const nit = state.players.find((player) => player.id === state.nitId)?.name;
   const heroHand =
     hero.holeCards.length === 2 && !hero.isFolded && state.communityCards.length >= 3
@@ -204,16 +220,16 @@ export function GameTable() {
 
             {showdown && (
               <div className="poker-result absolute left-1/2 z-[4] -translate-x-1/2">
-                <WinPopup winners={state.winners} players={state.players} finish={heroFinish} />
+                <WinPopup winners={state.winners} players={state.players} finish={resultLine} />
               </div>
             )}
 
-            {state.isHandOver && (
+            {(state.isHandOver || watching) && (
               <button
                 type="button"
-                className={`poker-start ${started ? 'is-next' : ''} absolute z-[4] min-h-12 cursor-pointer rounded-xl bg-[linear-gradient(180deg,#f0d78c,#c9a227)] px-5 font-extrabold whitespace-nowrap text-[#1a1408] shadow-[0_8px_20px_rgba(0,0,0,0.35)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]`}
-                aria-keyshortcuts={canDeal ? 'Space Enter' : undefined}
-                onClick={canDeal ? onDeal : onRestart}
+                className={`poker-start ${dealSpot} absolute z-[4] min-h-12 cursor-pointer rounded-xl px-5 font-extrabold whitespace-nowrap ${watching ? 'border border-[#e4c36a]/60 bg-[#12151b] text-[#f0d78c]' : 'bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408]'} shadow-[0_8px_20px_rgba(0,0,0,0.35)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]`}
+                aria-keyshortcuts={offersDeal ? 'Space Enter' : undefined}
+                onClick={offersDeal ? onDeal : onRestart}
               >
                 {dealLabel}
               </button>
@@ -259,6 +275,7 @@ export function GameTable() {
 
         <ActionPanel
           state={state}
+          hidden={state.isHandOver || watching}
           onFold={onFold}
           onCheck={onCheck}
           onCall={onCall}
