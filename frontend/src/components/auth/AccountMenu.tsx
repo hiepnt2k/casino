@@ -1,48 +1,99 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { useMoneyInPlay } from '@/hooks/useMoneyInPlay';
+import type { Account } from '@/lib/auth/api';
 import { useAccountStore } from '@/stores/accountStore';
-import { focus } from '../tableButtons';
+import { GOLD, focus } from '../tableButtons';
 
-const pill = `grid min-h-10 cursor-pointer place-items-center rounded-full px-4 text-sm font-extrabold transition disabled:opacity-50 ${focus}`;
-
-/** Sign in, or who is signed in and the way out. */
-export function AccountMenu() {
-  const { account, load, signOut } = useAccountStore();
+/** Who is signed in. Opens to the account's details and the way out. */
+export function AccountMenu({ account }: { account: Account }) {
+  const signOut = useAccountStore((s) => s.signOut);
+  const inPlay = useMoneyInPlay();
+  const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (account === undefined) return null;
-  if (account === null) {
-    return (
-      <Link href="/login" className={`${pill} bg-[linear-gradient(180deg,#f0d78c,#c9a227)] text-[#1a1408] hover:brightness-110`}>
-        Sign in
-      </Link>
-    );
-  }
+    if (!open) return;
+    const press = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
+    document.addEventListener('pointerdown', press);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', press);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
 
   const leave = async () => {
+    // Tables are only kept in this tab, and cleared for the next player.
+    if (inPlay && !window.confirm(`You still have money in ${inPlay.name}. Sign out and give it up?`)) return;
     setLeaving(true);
     setFailed(false);
-    await signOut().catch(() => setFailed(true));
-    setLeaving(false);
+    await signOut().catch(() => {
+      setFailed(true);
+      setLeaving(false);
+    });
   };
+
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="truncate text-sm font-bold text-[#e7dcc8] max-[400px]:sr-only">{account.username}</span>
+    <div ref={root} className="relative h-full min-w-0 border-l border-[#e4c36a]/25">
       <button
+        ref={toggle}
         type="button"
-        disabled={leaving}
-        onClick={leave}
-        className={`${pill} shrink-0 border border-[#e4c36a]/45 bg-[rgba(16,18,24,0.82)] text-[#e7dcc8] hover:border-[#e4c36a]`}
+        aria-expanded={open}
+        aria-label={`Account: ${account.username}`}
+        onClick={() => setOpen(!open)}
+        className={`flex h-full max-w-full cursor-pointer items-center gap-2 rounded-r-full pr-3 pl-2 text-[#e7dcc8] transition hover:bg-[#e4c36a]/10 ${focus}`}
       >
-        {failed ? 'Try again' : 'Sign out'}
+        <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-extrabold uppercase ${GOLD}`}>
+          {account.username[0]}
+        </span>
+        <span className="max-w-32 truncate text-sm font-bold max-sm:hidden">{account.username}</span>
+        <svg
+          viewBox="0 0 12 12"
+          className={`size-3 shrink-0 text-[#e4c36a] transition-transform ${open ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
+        </svg>
       </button>
+
+      {open && (
+        <div className="absolute top-full right-0 mt-2 w-60 rounded-2xl border border-[#e4c36a]/35 bg-[#12141b] p-2 shadow-[0_18px_44px_rgba(0,0,0,0.6)]">
+          <div className="px-3 pt-2 pb-3">
+            <p className="truncate font-bold text-[#f6f1e7]">{account.username}</p>
+            <p className="mt-0.5 truncate text-sm text-[#a89b86]">{account.email}</p>
+          </div>
+          <button
+            type="button"
+            disabled={leaving}
+            onClick={leave}
+            className={`min-h-11 w-full cursor-pointer rounded-xl bg-white/5 px-3 text-left text-sm font-bold text-[#e7dcc8] transition hover:bg-[#e4c36a]/15 hover:text-[#f0d78c] disabled:opacity-50 ${focus}`}
+          >
+            {leaving ? 'Signing out…' : 'Sign out'}
+          </button>
+          {failed && (
+            <p role="alert" className="px-3 pt-2 pb-1 text-sm text-[#f0a3a3]">
+              The server is not answering. Try again.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

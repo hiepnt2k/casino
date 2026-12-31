@@ -63,42 +63,6 @@ const games = [
   },
 ];
 
-/** The player's money, for the corner of the home page. */
-export function HomeBalance() {
-  const hydrated = useHydrated();
-  const balance = useWalletStore((s) => s.balance);
-  return (
-    <dl className="m-0 flex items-center gap-2 rounded-full border border-[#e4c36a]/45 bg-[rgba(16,18,24,0.82)] px-4 py-1.5">
-      <dt>
-        <span className="sr-only">Balance</span>
-        <WalletIcon />
-      </dt>
-      {/* The saved balance is only known in the browser. */}
-      <dd className={`m-0 text-xl leading-tight font-extrabold text-[#f0d78c] tabular-nums ${hydrated ? '' : 'invisible'}`}>
-        {formatMoney(balance)}
-      </dd>
-    </dl>
-  );
-}
-
-function WalletIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5 shrink-0 text-[#e4c36a]"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M18 7V5a1.5 1.5 0 0 0-1.5-1.5H5.5a2.5 2.5 0 0 0 0 5H19a2 2 0 0 1 2 2V18a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18V6" />
-      <path d="M21 12h-4.5a2.25 2.25 0 0 0 0 4.5H21" />
-    </svg>
-  );
-}
-
 export function GameList() {
   const hydrated = useHydrated();
   const balance = useWalletStore((s) => s.balance);

@@ -5,7 +5,7 @@ Web casino with Texas Hold'em, Blackjack, Baccarat, Roulette, Craps, Slots and B
 | Folder | What it is |
 | --- | --- |
 | `frontend/` | The site: Next.js, React and Tailwind CSS |
-| `backend/` | Accounts: Spring Boot 4 on Java 21, with PostgreSQL |
+| `backend/` | Accounts and wallets: Spring Boot 4 on Java 21, with PostgreSQL |
 
 ## Run
 
@@ -16,7 +16,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-Frontend, on port 3000. The games also work without the backend, only as a guest:
+Frontend, on port 3000. Without the backend the pages open, but there is no money to play with:
 
 ```bash
 cd frontend
@@ -37,6 +37,21 @@ The site passes everything under `/api` on to the backend. Set `API_URL` if that
 
 Signing in sets an HttpOnly session cookie; sessions are kept in the database. Every POST must send the value of
 the `XSRF-TOKEN` cookie in the header `X-XSRF-TOKEN`.
+
+## Wallets
+
+Every account has one row in `wallet` and starts with 20,000. `wallet_change` lists everything that happened to it.
+Guests have no money: they have to sign in to play.
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/wallet` | The balance |
+| `POST /api/wallet/changes` | `id` (a UUID), `amount` (negative for a bet). The same id counts once |
+| `POST /api/wallet/refill` | Back to 20,000, only for a balance below 10 |
+
+The games still run in the browser, so the server believes the wins it is told. Fine for play money, not for real money.
+
+## Database
 
 Tables are created by the files in `backend/src/main/resources/db/migration`. Never change one that has run: add a new file.
 

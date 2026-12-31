@@ -8,7 +8,7 @@ public class FieldException extends RuntimeException {
     private final HttpStatus status;
     private final String field;
 
-    FieldException(HttpStatus status, String field, String message) {
+    public FieldException(HttpStatus status, String field, String message) {
         super(message);
         this.status = status;
         this.field = field;

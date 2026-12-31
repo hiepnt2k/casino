@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ApiError, login, register, type FieldErrors } from '@/lib/auth/api';
+import { ApiError, type FieldErrors } from '@/lib/api';
+import { login, register } from '@/lib/auth/api';
 import { useAccountStore } from '@/stores/accountStore';
 import { GOLD, button, focus } from '../tableButtons';
 
@@ -35,16 +36,12 @@ const MODES = {
 export function AuthForm({ mode }: { mode: keyof typeof MODES }) {
   const { title, submit, fields, ask, other, href } = MODES[mode];
   const router = useRouter();
-  const { account, load, setAccount } = useAccountStore();
+  const { account, enter } = useAccountStore();
   const form = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   // Also after a successful submit.
   useEffect(() => {
@@ -65,7 +62,7 @@ export function AuthForm({ mode }: { mode: keyof typeof MODES }) {
         mode === 'login'
           ? await login({ login: value('login'), password })
           : await register({ username: value('username').trim(), email: value('email').trim(), password });
-      setAccount(signedIn);
+      await enter(signedIn);
     } catch (error) {
       const refusal = error instanceof ApiError ? error : new ApiError('Something went wrong. Please try again.');
       setErrors(refusal.fields);
