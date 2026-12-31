@@ -55,7 +55,7 @@ export function AccountMenu({ account }: { account: Account }) {
         aria-expanded={open}
         aria-label={`Account: ${account.username}`}
         onClick={() => setOpen(!open)}
-        className={`flex h-full max-w-full cursor-pointer items-center gap-2 rounded-r-full pr-3 pl-2 text-[#e7dcc8] transition hover:bg-[#e4c36a]/10 ${focus}`}
+        className={`flex h-full max-w-full cursor-pointer items-center gap-2 rounded-r-full pr-3 pl-2 text-[#e7dcc8] max-[400px]:pr-1.5 transition hover:bg-[#e4c36a]/10 ${focus}`}
       >
         <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-extrabold uppercase ${GOLD}`}>
           {account.username[0]}
@@ -63,7 +63,7 @@ export function AccountMenu({ account }: { account: Account }) {
         <span className="max-w-32 truncate text-sm font-bold max-sm:hidden">{account.username}</span>
         <svg
           viewBox="0 0 12 12"
-          className={`size-3 shrink-0 text-[#e4c36a] transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`size-3 shrink-0 text-[#e4c36a] transition-transform max-[400px]:hidden ${open ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
@@ -86,6 +86,9 @@ export function AccountMenu({ account }: { account: Account }) {
           </Link>
           <Link href="/history" onClick={() => setOpen(false)} className={item}>
             Transactions
+          </Link>
+          <Link href="/stats" onClick={() => setOpen(false)} className={item}>
+            Statistics
           </Link>
           <button
             type="button"

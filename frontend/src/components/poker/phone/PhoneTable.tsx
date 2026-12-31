@@ -7,6 +7,7 @@ import type { Finish } from '@/lib/poker/types';
 import { PrizeLadder } from '../PrizeLadder';
 import type { BettingProps } from '../useBetting';
 import { RulesButton } from '../../rules/RulesButton';
+import { SoundButton } from '../../SoundButton';
 import { PhoneActions } from './PhoneActions';
 import { PhoneCard } from './PhoneCard';
 import { PhoneHero, PhoneSeat } from './PhoneSeat';
@@ -72,6 +73,7 @@ export function PhoneTable({ onRestart, message, started, winningCards, heroHand
         </p>
         <div className="flex items-center gap-2">
           <PrizeLadder state={state} onRestart={onRestart} />
+          <SoundButton game="poker" />
           <RulesButton game="poker" />
         </div>
       </header>

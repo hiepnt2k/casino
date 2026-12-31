@@ -1,6 +1,6 @@
 import { ApiError } from '@/lib/api';
 import type { Account } from '@/lib/auth/api';
-import { fetchBalance, requestRefill, sendChange } from '@/lib/wallet/api';
+import { fetchBalance, requestDaily, requestRefill, sendChange } from '@/lib/wallet/api';
 import { useBaccaratStore } from './baccaratStore';
 import { useBingoStore } from './bingoStore';
 import { useBlackjackStore } from './blackjackStore';
@@ -68,6 +68,15 @@ export const refillWallet = () =>
   inLane(async () => {
     await sendAll();
     if (wallet.getState().owner !== null) adopt(await requestRefill());
+  });
+
+/** Collects the daily bonus and answers with where the player stands now. */
+export const collectDaily = () =>
+  inLane(async () => {
+    await sendAll();
+    const { balance, daily } = await requestDaily();
+    if (wallet.getState().owner !== null) adopt(balance);
+    return daily;
   });
 
 function reset<T>(store: { getInitialState: () => T; setState: (state: T, replace: true) => void }) {

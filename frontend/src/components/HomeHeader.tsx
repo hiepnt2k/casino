@@ -10,6 +10,7 @@ import { showError, showToast } from '@/stores/toastStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { refillWallet } from '@/stores/walletSync';
 import { AccountMenu } from './auth/AccountMenu';
+import { DailyBonus } from './DailyBonus';
 import { GOLD, PLAIN, focus } from './tableButtons';
 
 /** The bar over the pages outside the games: the house on the left, the player and their money on the right. */
@@ -25,18 +26,24 @@ export function HomeHeader() {
       <div className="flex h-16 items-center justify-between gap-3 [@media(max-height:600px)]:h-13">
         <Link href="/" aria-label="Casino, all games" className={`flex items-center gap-2.5 rounded-lg ${focus}`}>
           <img src="/icon.svg" alt="" className="size-9 [@media(max-height:600px)]:size-8" />
-          <span className="font-display text-2xl leading-none font-bold text-[#f6f1e7] max-[360px]:sr-only">Casino</span>
+          <span className="font-display text-2xl leading-none font-bold text-[#f6f1e7] max-[440px]:sr-only">Casino</span>
         </Link>
 
         {mine && (
-          <div className="flex h-11 min-w-0 items-center rounded-full border border-[#e4c36a]/40 bg-[rgba(16,18,24,0.85)]">
-            <span className="flex items-center gap-2 pl-4">
-              <WalletIcon />
-              <span className="sr-only">Balance</span>
-              <span className="text-lg leading-none font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</span>
-            </span>
-            <TopUp />
-            {account && <AccountMenu account={account} />}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            {account && <DailyBonus key={account.id} />}
+            <div className="flex h-11 min-w-0 items-center rounded-full border border-[#e4c36a]/40 bg-[rgba(16,18,24,0.85)]">
+              <span className="flex items-center gap-2 pl-4 max-[400px]:pl-3">
+                {/* Millions need its place on a small phone. */}
+                <span className={balance >= 1_000_000 ? 'max-[400px]:hidden' : ''}>
+                  <WalletIcon />
+                </span>
+                <span className="sr-only">Balance</span>
+                <span className="text-lg leading-none font-extrabold text-[#f0d78c] tabular-nums max-[400px]:text-base">{formatMoney(balance)}</span>
+              </span>
+              <TopUp />
+              {account && <AccountMenu account={account} />}
+            </div>
           </div>
         )}
         {!mine && account === null && (

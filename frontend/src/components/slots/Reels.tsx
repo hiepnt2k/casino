@@ -1,11 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LINES, REELS, ROWS, symbolAt, type SlotsState } from '@/lib/slots/engine';
+import { SPIN_STOPS } from '@/lib/slots/timing';
 import { SYMBOL_NAMES, SymbolIcon } from './SymbolIcon';
-
-const FIRST_STOP_MS = 900;
-const STAGGER_MS = 260;
-/** Until the last reel stands still. */
-export const SPIN_MS = FIRST_STOP_MS + STAGGER_MS * (REELS - 1);
 
 export const LINE_COLORS = [
   '#f2c230', '#e5484d', '#3fa7ff', '#35c26b', '#c77dff',
@@ -79,7 +75,7 @@ function SpinningReel({ reel, stop, previous }: { reel: number; stop: number; pr
   const leaving = ROW_INDEXES.map((row) => symbolAt(reel, previous + row));
   const style = {
     '--travel': travel,
-    animationDuration: `${FIRST_STOP_MS + reel * STAGGER_MS}ms`,
+    animationDuration: `${SPIN_STOPS[reel]}ms`,
   } as CSSProperties;
   return (
     <div className="slots-strip absolute inset-x-0 top-[calc(var(--cell)*-1)]" style={style}>

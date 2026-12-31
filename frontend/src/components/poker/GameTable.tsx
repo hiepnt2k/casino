@@ -10,6 +10,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePokerStore } from '@/stores/pokerStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { RulesButton } from '../rules/RulesButton';
+import { SoundButton } from '../SoundButton';
 import { CardView } from './CardView';
 import { PlayerSeat } from './PlayerSeat';
 import { ActionPanel } from './ActionPanel';
@@ -194,6 +195,7 @@ export function GameTable() {
           </dl>
           <div className="flex items-center gap-3">
             <PrizeLadder state={state} onRestart={onRestart} />
+            <SoundButton game="poker" />
             <RulesButton game="poker" />
           </div>
         </div>

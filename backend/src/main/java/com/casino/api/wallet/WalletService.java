@@ -4,9 +4,13 @@ import com.casino.api.common.ApiException;
 import com.casino.api.common.FieldException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -20,14 +24,30 @@ public class WalletService {
     /** The same number as in frontend/src/stores/walletStore.ts. */
     private static final BigDecimal BROKE_BELOW = BigDecimal.TEN;
 
+    /** The daily bonus for each day in a row. After the last one it starts over. */
+    static final List<BigDecimal> DAILY = Stream.of(500, 750, 1000, 1500, 2000, 3000, 5000).map(BigDecimal::valueOf).toList();
+
     /** Something that happened to a wallet. The game is null where none was played. */
     record Entry(long seq, String kind, String game, BigDecimal amount, BigDecimal balance, Instant at) {
     }
 
-    private final JdbcClient jdbc;
+    /**
+     * Day counts from 1: the one to collect when ready, otherwise the one collected today.
+     * NextAt is when the following day begins.
+     */
+    record Daily(int day, boolean ready, List<BigDecimal> rewards, Instant nextAt) {
+    }
 
-    WalletService(JdbcClient jdbc) {
+    private record Bonus(LocalDate day, int streak) {
+    }
+
+    private final JdbcClient jdbc;
+    /** Where midnight is when a new day begins for the daily bonus, the same for every player. */
+    private final ZoneId zone;
+
+    WalletService(JdbcClient jdbc, @Value("${casino.day-zone}") ZoneId zone) {
         this.jdbc = jdbc;
+        this.zone = zone;
     }
 
     @Transactional
@@ -60,7 +80,7 @@ public class WalletService {
 
     /** Adds a win or takes a bet. Answers with the balance, also when this change was already made before. */
     @Transactional
-    BigDecimal change(long accountId, UUID id, String game, BigDecimal amount) {
+    BigDecimal change(long accountId, UUID id, String kind, String game, BigDecimal amount) {
         var balance = lock(accountId);
         boolean known = jdbc.sql("select exists (select 1 from wallet_change where account_id = ? and id = ?)")
                 .params(accountId, id).query(Boolean.class).single();
@@ -71,7 +91,7 @@ public class WalletService {
         if (next.signum() < 0) {
             throw new FieldException(HttpStatus.CONFLICT, "amount", "Your balance does not cover this.");
         }
-        return write(accountId, id, "play", game, amount, next);
+        return write(accountId, id, kind, game, amount, next);
     }
 
     /** A fresh start, only for a wallet that is as good as empty. */
@@ -82,6 +102,38 @@ public class WalletService {
             throw new ApiException(HttpStatus.CONFLICT, "You can top up once your balance is below $" + BROKE_BELOW + ".");
         }
         return write(accountId, UUID.randomUUID(), "refill", null, STARTING_BALANCE.subtract(balance), STARTING_BALANCE);
+    }
+
+    Daily daily(long accountId) {
+        return daily(accountId, LocalDate.now(zone));
+    }
+
+    private Daily daily(long accountId, LocalDate today) {
+        var last = jdbc.sql("select bonus_day, bonus_streak from wallet where account_id = ?").param(accountId)
+                .query((row, number) -> new Bonus(row.getObject("bonus_day", LocalDate.class), row.getInt("bonus_streak")))
+                .optional().orElseThrow(ApiException::signedOut);
+        var nextAt = today.plusDays(1).atStartOfDay(zone).toInstant();
+        if (last.day() != null && !last.day().isBefore(today)) {
+            return new Daily(last.streak(), false, DAILY, nextAt);
+        }
+        boolean inARow = today.minusDays(1).equals(last.day());
+        return new Daily(inARow ? last.streak() % DAILY.size() + 1 : 1, true, DAILY, nextAt);
+    }
+
+    /** Pays the bonus of the day, once. */
+    @Transactional
+    Daily collectDaily(long accountId) {
+        var balance = lock(accountId);
+        var today = LocalDate.now(zone);
+        var due = daily(accountId, today);
+        if (!due.ready()) {
+            throw new ApiException(HttpStatus.CONFLICT, "You already collected today's bonus.");
+        }
+        jdbc.sql("update wallet set bonus_day = ?, bonus_streak = ? where account_id = ?")
+                .params(today, due.day(), accountId).update();
+        var reward = DAILY.get(due.day() - 1);
+        write(accountId, UUID.randomUUID(), "daily", null, reward, balance.add(reward));
+        return new Daily(due.day(), false, DAILY, due.nextAt());
     }
 
     private BigDecimal lock(long accountId) {

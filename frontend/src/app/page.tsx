@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { GameList } from '@/components/GameList';
 import { HomeHeader } from '@/components/HomeHeader';
+import { MusicButton } from '@/components/MusicButton';
 
 export const metadata: Metadata = {
   title: { absolute: 'Casino' },
@@ -25,7 +26,10 @@ export default function HomePage() {
           <HomeHeader />
           <div className="my-auto w-full px-4 py-6 sm:px-6 [@media(max-height:600px)]:py-3">
             <div className="mx-auto max-w-4xl">
-              <h1 className="font-display text-5xl leading-none font-bold text-[#f0d78c] [@media(max-height:600px)]:text-4xl">Choose a game</h1>
+              <div className="flex items-center justify-between gap-3">
+                <h1 className="font-display text-5xl leading-none font-bold text-[#f0d78c] max-sm:text-4xl [@media(max-height:600px)]:text-4xl">Choose a game</h1>
+                <MusicButton />
+              </div>
               <GameList />
             </div>
           </div>

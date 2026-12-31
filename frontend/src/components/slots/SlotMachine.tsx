@@ -6,13 +6,14 @@ import { useHydrated } from '@/hooks/useHydrated';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { formatChips } from '@/lib/poker/format';
 import { BETS, playableBet } from '@/lib/slots/engine';
+import { SPIN_MS } from '@/lib/slots/timing';
 import { useSlotsStore } from '@/stores/slotsStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { OutOfMoney } from '../OutOfMoney';
 import { RulesButton } from '../rules/RulesButton';
+import { SoundButton } from '../SoundButton';
 import { Cabinet } from './Cabinet';
 import { PayTable } from './PayTable';
-import { SPIN_MS } from './Reels';
 import { SymbolDefs } from './SymbolIcon';
 
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0d78c]';
@@ -75,7 +76,7 @@ export function SlotMachine() {
       />
       <SymbolDefs />
       <header className="slots-header mx-auto flex w-full max-w-[1120px] shrink-0 items-center justify-between gap-3 px-4 py-2">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
             aria-label="Back to games"
@@ -83,10 +84,11 @@ export function SlotMachine() {
           >
             7
           </Link>
-          <h1 className="font-display text-[1.7rem] leading-none font-bold">Slots</h1>
+          <h1 className="min-w-0 truncate pb-0.5 font-display text-[1.7rem] leading-none font-bold max-[380px]:sr-only">Slots</h1>
         </div>
         <div className="flex items-center gap-3">
           <PayTable bet={bet || game.bet} />
+          <SoundButton game="slots" />
           <RulesButton game="slots" />
         </div>
       </header>

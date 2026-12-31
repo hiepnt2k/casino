@@ -11,6 +11,10 @@ spring:
     jdbc:
       initialize-schema: never
 
+casino:
+  # A new day for the daily bonus begins at midnight here.
+  day-zone: Asia/Ho_Chi_Minh
+
 server:
   port: 8080
   servlet:

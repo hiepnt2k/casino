@@ -14,7 +14,8 @@ interface WalletStore {
   balance: number;
   /** Changes the server has not confirmed yet, oldest first. Kept so they can be sent again after a reload. */
   pending: Change[];
-  credit: (amount: number, game: Game) => void;
+  /** Returned: a bet taken back before it was played, not a win. */
+  credit: (amount: number, game: Game, returned?: boolean) => void;
   /** Takes the amount if the balance covers it. */
   spend: (amount: number, game: Game) => boolean;
 }
@@ -38,8 +39,8 @@ export const useWalletStore = create<WalletStore>()(
       // balance: STARTING_BALANCE,
       balance: 0,
       pending: [],
-      credit: (amount, game) => {
-        const change = { id: createId(), game, amount: cents(amount) };
+      credit: (amount, game, returned) => {
+        const change = { id: createId(), game, amount: cents(amount), returned };
         if (change.amount === 0) return;
         set((s) => ({
           balance: cents(s.balance + change.amount),
@@ -75,11 +76,11 @@ export function isBroke(balance: number): boolean {
  * Runs one step of a game whose rules read and change `bankroll`, with the wallet as
  * that bankroll. The copy left in the game is only a leftover: always read the wallet.
  */
-export function playFromWallet<T extends { bankroll: number }>(name: Game, game: T, step: (game: T) => T): T {
+export function playFromWallet<T extends { bankroll: number }>(name: Game, game: T, step: (game: T) => T, returned?: boolean): T {
   const { balance, credit } = useWalletStore.getState();
   const before = { ...game, bankroll: balance };
   const after = step(before);
   if (after === before) return game;
-  if (after.bankroll !== balance) credit(after.bankroll - balance, name);
+  if (after.bankroll !== balance) credit(after.bankroll - balance, name, returned);
   return after;
 }

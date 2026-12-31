@@ -48,10 +48,10 @@ export const useCrapsStore = create<CrapsStore>()(
         set((s) => {
           const last = s.placed.at(-1);
           if (!last) return s;
-          const game = playFromWallet('craps', s.game, (g) => takeBack(g, last.id, last.stake));
+          const game = playFromWallet('craps', s.game, (g) => takeBack(g, last.id, last.stake), true);
           return { game, placed: s.placed.slice(0, -1) };
         }),
-      clear: () => set((s) => ({ game: playFromWallet('craps', s.game, takeDownAll), placed: [] })),
+      clear: () => set((s) => ({ game: playFromWallet('craps', s.game, takeDownAll, true), placed: [] })),
       repeat: () => set((s) => ({ game: playFromWallet('craps', s.game, repeatBets), placed: [] })),
       roll: () => set((s) => ({ game: playFromWallet('craps', s.game, throwDice), placed: [] })),
       land: () => set((s) => ({ game: playFromWallet('craps', s.game, landDice) })),

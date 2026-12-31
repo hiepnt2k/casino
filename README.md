@@ -74,8 +74,15 @@ Guests have no money: they have to sign in to play.
 | --- | --- |
 | `GET /api/wallet` | The balance |
 | `GET /api/wallet/changes` | What happened, the latest first, 50 at a time. Ask again with `?before=` and the `next` of the last answer until that is `null` |
-| `POST /api/wallet/changes` | `id` (a UUID), `game`, `amount` (negative for a bet). The same id counts once |
+| `POST /api/wallet/changes` | `id` (a UUID), `game`, `amount` (negative for a bet), `returned` (true for a bet taken back before it was played). The same id counts once |
 | `POST /api/wallet/refill` | Back to 20,000, only for a balance below 10, otherwise 409. The + in the header |
+| `GET /api/wallet/daily` | Which day of the daily bonus it is, whether it is `ready`, and when the next one comes |
+| `POST /api/wallet/daily` | Pays the bonus of the day, otherwise 409. The gift in the header |
+| `GET /api/wallet/stats` | Bet and paid out for each game, and the player's records |
+| `GET /api/wallet/stats/balance` | The balance over time for a chart. `?range=` is `DAY`, `WEEK`, `MONTH` or `ALL` |
+
+The daily bonus grows for seven days in a row (`DAILY` in `WalletService.java`) and starts over after that or after a
+missed day. Days begin at midnight in `casino.day-zone` (`application.yaml`), Vietnam unless changed.
 
 The games still run in the browser, so the server believes the wins it is told. Fine for play money, not for real money.
 

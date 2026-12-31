@@ -18,6 +18,7 @@ import { useWalletStore } from '@/stores/walletStore';
 import { CHIP_VALUES, Chip, formatChips } from '../blackjack/Chip';
 import { OutOfMoney } from '../OutOfMoney';
 import { RulesButton } from '../rules/RulesButton';
+import { SoundButton } from '../SoundButton';
 import { CardView } from '../poker/CardView';
 import { GOLD, PLAIN, button, focus } from '../tableButtons';
 import { BetSpots } from './BetSpots';
@@ -55,7 +56,7 @@ export function BaccaratTable() {
   return (
     <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-[#090b10] text-[#f6f1e7]">
       <header className="mx-auto flex w-full max-w-[1120px] shrink-0 items-center justify-between gap-3 px-4 py-2.5">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
             aria-label="Back to games"
@@ -63,13 +64,14 @@ export function BaccaratTable() {
           >
             9
           </Link>
-          <h1 className="font-display text-[1.7rem] leading-none font-bold">Baccarat</h1>
+          <h1 className="min-w-0 truncate pb-0.5 font-display text-[1.7rem] leading-none font-bold max-[380px]:sr-only">Baccarat</h1>
         </div>
         <div className="flex items-center gap-3">
           <dl className="m-0 flex items-baseline gap-2">
             <dt className="text-sm text-[#a89b86] max-[400px]:sr-only">Balance</dt>
             <dd className="m-0 text-xl font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</dd>
           </dl>
+          <SoundButton game="baccarat" />
           <RulesButton game="baccarat" />
         </div>
       </header>

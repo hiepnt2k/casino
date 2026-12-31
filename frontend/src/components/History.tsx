@@ -4,29 +4,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatMoney } from '@/lib/poker/format';
-import { fetchHistory, type Entry, type Game } from '@/lib/wallet/api';
+import { fetchHistory, type Entry } from '@/lib/wallet/api';
 import { useAccountStore } from '@/stores/accountStore';
 import { showError } from '@/stores/toastStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { sendChanges } from '@/stores/walletSync';
-import { BaccaratLogo, BingoLogo, BlackjackLogo, CrapsLogo, PokerLogo, RouletteLogo, SlotsLogo } from './GameLogos';
+import { GiftIcon } from './DailyBonus';
+import { GAMES } from './games';
 import { WalletIcon } from './HomeHeader';
 import { PLAIN, button, focus } from './tableButtons';
-
-const GAMES: Record<Game, { name: string; Logo: typeof PokerLogo }> = {
-  poker: { name: 'Texas Hold’em', Logo: PokerLogo },
-  blackjack: { name: 'Blackjack', Logo: BlackjackLogo },
-  baccarat: { name: 'Baccarat', Logo: BaccaratLogo },
-  roulette: { name: 'Roulette', Logo: RouletteLogo },
-  craps: { name: 'Craps', Logo: CrapsLogo },
-  slots: { name: 'Slots', Logo: SlotsLogo },
-  bingo: { name: 'Bingo', Logo: BingoLogo },
-};
 
 /** Also pays back what was not lost, so money coming in is not always a win. */
 function describe({ kind, game, amount }: Entry): string {
   if (kind === 'opening') return 'Opening balance';
   if (kind === 'refill') return 'Top up';
+  if (kind === 'return') return 'Bet taken back';
+  if (kind === 'daily') return 'Daily bonus';
   if (game === 'poker') return amount < 0 ? 'Buy-in' : 'Prize';
   return amount < 0 ? 'Bet' : 'Payout';
 }
@@ -157,7 +150,7 @@ function Row({ entry }: { entry: Entry }) {
             <game.Logo className="size-10 shrink-0" />
           ) : (
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#e4c36a]/15">
-              <WalletIcon />
+              {entry.kind === 'daily' ? <GiftIcon className="size-5 text-[#e4c36a]" /> : <WalletIcon />}
             </span>
           )}
           <span className="min-w-0">

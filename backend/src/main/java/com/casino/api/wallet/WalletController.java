@@ -27,12 +27,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/wallet")
 class WalletController {
 
-    /** Negative for a bet, positive for a win. */
+    /**
+     * Negative for a bet, positive for a win. Returned, which may be left out, is for a bet
+     * that was taken back before it was played.
+     */
     record Change(
             @NotNull UUID id,
             @Pattern(regexp = "poker|blackjack|baccarat|roulette|craps|slots|bingo", message = "There is no such game.")
             String game,
-            @NotNull @Digits(integer = 9, fraction = 2, message = "This is not an amount of money.") BigDecimal amount) {
+            @NotNull @Digits(integer = 9, fraction = 2, message = "This is not an amount of money.") BigDecimal amount,
+            Boolean returned) {
     }
 
     record WalletView(BigDecimal balance) {
@@ -40,6 +44,9 @@ class WalletController {
 
     /** Next is what to ask for to get the entries before these, or null at the end. */
     record History(List<WalletService.Entry> entries, Long next) {
+    }
+
+    record Collected(BigDecimal balance, WalletService.Daily daily) {
     }
 
     private static final int PAGE = 50;
@@ -69,7 +76,8 @@ class WalletController {
 
     @PostMapping("/changes")
     ApiResponse<WalletView> change(@AuthenticationPrincipal UserDetails user, @Valid @RequestBody Change change) {
-        return ApiResponse.of(new WalletView(wallets.change(idOf(user), change.id(), change.game(), change.amount())));
+        var kind = Boolean.TRUE.equals(change.returned()) ? "return" : "play";
+        return ApiResponse.of(new WalletView(wallets.change(idOf(user), change.id(), kind, change.game(), change.amount())));
     }
 
     @PostMapping("/refill")
@@ -77,7 +85,18 @@ class WalletController {
         return new ApiResponse<>("Your wallet is topped up.", new WalletView(wallets.refill(idOf(user))));
     }
 
-    private static long idOf(UserDetails user) {
+    @GetMapping("/daily")
+    ApiResponse<WalletService.Daily> daily(@AuthenticationPrincipal UserDetails user) {
+        return ApiResponse.of(wallets.daily(idOf(user)));
+    }
+
+    @PostMapping("/daily")
+    ApiResponse<Collected> collectDaily(@AuthenticationPrincipal UserDetails user) {
+        var daily = wallets.collectDaily(idOf(user));
+        return new ApiResponse<>("Your daily bonus is in your wallet.", new Collected(wallets.balance(idOf(user)), daily));
+    }
+
+    static long idOf(UserDetails user) {
         return Long.parseLong(user.getUsername());
     }
 }

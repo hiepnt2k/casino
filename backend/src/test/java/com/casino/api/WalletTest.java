@@ -98,6 +98,60 @@ class WalletTest extends ApiTest {
         ledgerAddsUp();
     }
 
+    static final String DAILY = "/api/wallet/daily";
+
+    /** As if the last bonus had been collected that many days earlier than it was. */
+    void daysPass(int days) {
+        jdbc.update("update wallet set bonus_day = bonus_day - ?", days);
+    }
+
+    @Test
+    void paysMoreForEachDayInARowAndStartsOverAfterSeven() throws Exception {
+        var browser = player("alice");
+        assertThat(browser.get(DAILY).body()).contains("\"day\":1,\"ready\":true,\"rewards\":[500,750,1000,1500,2000,3000,5000]");
+        int[] balances = {20500, 21250, 22250, 23750, 25750, 28750, 33750, 34250};
+        for (int i = 0; i < balances.length; i++) {
+            var body = browser.post(DAILY, "").body();
+            assertThat(body).contains("\"balance\":" + balances[i] + ".00", "\"day\":" + (i % 7 + 1) + ",\"ready\":false");
+            daysPass(1);
+        }
+        assertThat(browser.get(CHANGES).body()).contains("\"kind\":\"daily\"");
+        ledgerAddsUp();
+    }
+
+    @Test
+    void aMissedDayStartsTheBonusOver() throws Exception {
+        var browser = player("alice");
+        browser.post(DAILY, "");
+        daysPass(1);
+        assertThat(browser.get(DAILY).body()).contains("\"day\":2,\"ready\":true");
+        daysPass(1);
+        assertThat(browser.get(DAILY).body()).contains("\"day\":1,\"ready\":true");
+        assertThat(browser.post(DAILY, "").body()).contains("\"balance\":21000.00");
+    }
+
+    @Test
+    void paysTheDailyBonusOnceADay() throws Exception {
+        var browser = player("alice");
+        var tries = new ArrayList<CompletableFuture<Integer>>();
+        for (int i = 0; i < 8; i++) {
+            tries.add(CompletableFuture.supplyAsync(() -> {
+                try {
+                    return browser.post(DAILY, "").statusCode();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }));
+        }
+        assertThat(tries.stream().map(CompletableFuture::join)).containsOnlyOnce(200).containsOnly(200, 409);
+        ErrorTest.isProblem(browser.post(DAILY, ""), 409, "You already collected today's bonus.");
+        assertThat(browser.get("/api/wallet").body()).contains("\"balance\":20500.00}");
+        // Everyone has their own.
+        assertThat(player("bob").get(DAILY).body()).contains("\"ready\":true");
+        assertThat(visitor().get(DAILY).statusCode()).isEqualTo(401);
+        ledgerAddsUp();
+    }
+
     @Test
     void listsWhatHappenedLatestFirst() throws Exception {
         var browser = player("alice");
