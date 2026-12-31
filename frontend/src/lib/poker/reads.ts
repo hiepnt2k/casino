@@ -93,7 +93,7 @@ export function noteAction(state: GameState, me: Player, action: TableAction): R
     note('open', raised, shareOf(chart));
     if (depth > 13) note('jam', raised && action.to >= bb * Math.min(depth * 0.6, 12), 0.02);
   } else if (raises === 1) {
-    note('threeBet', raised, 0.07);
+    note('threeBet', raised, position !== 'HUBB' ? 0.07 : depth <= 25 ? 0.2 : 0.1);
     if (position === 'SB' || isBigBlind(position)) note('foldBlind', action.kind === 'fold', 0.6);
   }
   return next;

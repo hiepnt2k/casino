@@ -186,6 +186,8 @@ export function bigRaiseRange(position: string, sizeBb: number, raiseIndex: numb
     const wide = position === 'HU' || position === 'SB' || position === 'BTN';
     return rangeSet(wide ? '55+ A8s+ ATo+ KTs+ KQo QJs' : '88+ ATs+ AJo+ KQs');
   }
+  // Heads-up the big blind moves in far wider than anyone does at a full table.
+  if (raiseIndex === 1 && position === 'HUBB' && sizeBb <= 25) return rejamRange(sizeBb, true, true);
   if (sizeBb <= 13) return rangeSet('66+ A8s+ ATo+ KTs+ KQo');
   if (sizeBb <= 25) return rangeSet('88+ ATs+ AJo+ KQs');
   if (sizeBb <= 50) return rangeSet('TT+ AQs+ AQo+');
