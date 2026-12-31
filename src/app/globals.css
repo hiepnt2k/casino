@@ -751,6 +751,122 @@
   box-shadow: inset 0 0 0 2px rgba(255, 120, 120, 0.7);
 }
 
+/* Bingo: a plum hall with a brass edge. */
+.bingo-hall {
+  border: 3px solid transparent;
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 0%, #5b2472, #34124a 55%, #1d0a2c) padding-box,
+    linear-gradient(135deg, #fff2b8, #a56f10 25%, #ffe48a 45%, #7a4b06 70%, #f5c840) border-box;
+}
+
+.bingo-stage {
+  display: grid;
+  place-items: center;
+  container: bingo / size;
+}
+
+/* Cards as big as fits: each is 5 cells wide and 6.7 high. */
+.bingo-cards {
+  --cols: 1;
+  --rows: 1;
+  --gap: clamp(8px, 1.6cqw, 18px);
+  --cell: min(
+    calc((100cqw - (var(--cols) - 1) * var(--gap) - var(--cols) * 10px) / (var(--cols) * 5)),
+    calc((100cqh - (var(--rows) - 1) * var(--gap) - var(--rows) * 11px) / (var(--rows) * 6.7)),
+    58px
+  );
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  width: calc(var(--cols) * (var(--cell) * 5 + 10px) + (var(--cols) - 1) * var(--gap) + 1px);
+}
+
+.bingo-cards[data-count='2'] {
+  --rows: 2;
+}
+
+.bingo-cards[data-count='3'],
+.bingo-cards[data-count='4'] {
+  --cols: 2;
+  --rows: 2;
+}
+
+@container bingo (min-aspect-ratio: 3/4) {
+  .bingo-cards[data-count='2'] {
+    --cols: 2;
+    --rows: 1;
+  }
+}
+
+@container bingo (min-aspect-ratio: 9/8) {
+  .bingo-cards[data-count='3'] {
+    --cols: 3;
+    --rows: 1;
+  }
+}
+
+@container bingo (min-aspect-ratio: 19/10) {
+  .bingo-cards[data-count='4'] {
+    --cols: 4;
+    --rows: 1;
+  }
+}
+
+.bingo-card {
+  width: calc(var(--cell) * 5 + 10px);
+  overflow: hidden;
+  border: 3px solid #f3ead6;
+  border-radius: calc(var(--cell) * 0.24);
+  background: #f3ead6;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.bingo-card-won {
+  border-color: #ffd65a;
+  box-shadow:
+    0 0 24px rgba(255, 205, 80, 0.65),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* Ink from a dauber: uneven and a little see-through at the edge. */
+.bingo-dab {
+  position: absolute;
+  inset: 7%;
+  border-radius: 48% 52% 50% 50% / 52% 49% 51% 48%;
+  background: radial-gradient(circle at 45% 40%, #d8327e, #b81464 62%, rgba(184, 20, 100, 0.75) 100%);
+  animation: bingo-dab 0.28s cubic-bezier(0.2, 1.6, 0.5, 1) both;
+}
+
+@keyframes bingo-dab {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.bingo-waiting {
+  background: #fbf6ea;
+  animation: bingo-waiting 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes bingo-waiting {
+  to {
+    background: #ffd98a;
+  }
+}
+
+.bingo-ball-in {
+  animation: bingo-ball-in 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes bingo-ball-in {
+  from {
+    opacity: 0;
+    transform: translateY(-70%) scale(0.4) rotate(-200deg);
+  }
+}
+
 /* Slots: square cells, as big as the space left by the sign, the frame and the number panel. */
 .slots-stage {
   container: slots / size;

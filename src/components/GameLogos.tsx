@@ -116,6 +116,32 @@ export function CrapsLogo({ className }: { className?: string }) {
   );
 }
 
+/** A bingo card with a ball in front. */
+export function BingoLogo({ className }: { className?: string }) {
+  const columns = ['#2166d1', '#d3242f', '#7d3bc9', '#15924a', '#e88a12'];
+  const dabs = [0, 6, 7, 13, 18, 24, 16];
+  return (
+    <svg viewBox="0 0 80 80" className={className} aria-hidden>
+      <g transform="rotate(-8 36 38)">
+        <rect x="10" y="8" width="50" height="60" rx="5" fill="#f3ead6" stroke="#e4c36a" strokeWidth="1.5" />
+        {columns.map((fill, c) => (
+          <rect key={fill} x={13 + c * 9} y="11" width="8" height="9" rx="1.5" fill={fill} />
+        ))}
+        {Array.from({ length: 25 }, (_, cell) => (
+          <g key={cell} transform={`translate(${13 + (cell % 5) * 9} ${22 + Math.floor(cell / 5) * 8.7})`}>
+            <rect width="8" height="7.7" rx="1" fill="#fffdf6" stroke="#d8cbae" strokeWidth="0.5" />
+            {dabs.includes(cell) && <circle cx="4" cy="3.85" r="3" fill="#c81e6e" />}
+          </g>
+        ))}
+      </g>
+      <circle cx="58" cy="57" r="17" fill="#c81e3a" stroke="#ff9d93" strokeWidth="1.2" />
+      <path d="M46 50a14 14 0 0 1 9-7" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
+      <circle cx="58" cy="57" r="10.5" fill="#fffaf0" />
+      <path d="M54.5 51.5h4.3a3 3 0 0 1 0.9 5.6a3.2 3.2 0 0 1-0.7 5.9h-4.5zM54.5 57h4" fill="none" stroke="#1a1408" strokeWidth="2.4" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** A slot machine showing three sevens. */
 export function SlotsLogo({ className }: { className?: string }) {
   return (

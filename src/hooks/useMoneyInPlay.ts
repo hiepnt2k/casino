@@ -1,6 +1,7 @@
 'use client';
 
 import { useBaccaratStore } from '@/stores/baccaratStore';
+import { useBingoStore } from '@/stores/bingoStore';
 import { useBlackjackStore } from '@/stores/blackjackStore';
 import { isSeated, usePokerStore } from '@/stores/pokerStore';
 import { useCrapsStore } from '@/stores/crapsStore';
@@ -15,12 +16,14 @@ export function useMoneyInPlay(): { href: string; name: string } | null {
   const roulette = useRouletteStore((s) => s.game.phase === 'spinning');
   // Craps bets are paid for up front and can ride for many rolls.
   const craps = useCrapsStore((s) => Object.keys(s.game.bets).length > 0);
+  const bingo = useBingoStore((s) => s.game.phase === 'drawing');
   const slots = useSlotsStore((s) => s.game.spinning || s.game.freeLeft > 0);
   if (poker) return { href: '/poker', name: 'poker' };
   if (blackjack) return { href: '/blackjack', name: 'blackjack' };
   if (baccarat) return { href: '/baccarat', name: 'baccarat' };
   if (roulette) return { href: '/roulette', name: 'roulette' };
   if (craps) return { href: '/craps', name: 'craps' };
+  if (bingo) return { href: '/bingo', name: 'bingo' };
   if (slots) return { href: '/slots', name: 'slots' };
   return null;
 }

@@ -1,4 +1,5 @@
 import { MIN_BET as BACCARAT_MIN } from '@/lib/baccarat/engine';
+import { DRAWS, MAX_CARDS, MIN_BET as BINGO_MIN, PRIZES as BINGO_PRIZES } from '@/lib/bingo/engine';
 import { MIN_BET as BLACKJACK_MIN } from '@/lib/blackjack/engine';
 import { MAX_LAY } from '@/lib/craps/bets';
 import { MIN_BET as CRAPS_MIN } from '@/lib/craps/engine';
@@ -17,7 +18,7 @@ export interface RulesSection {
   keyboard?: boolean;
 }
 
-export type RulesId = 'poker' | 'blackjack' | 'baccarat' | 'roulette' | 'craps' | 'slots';
+export type RulesId = 'poker' | 'blackjack' | 'baccarat' | 'roulette' | 'craps' | 'slots' | 'bingo';
 
 /** What the engines in src/lib really do. Change the text along with them. */
 export const RULES: Record<RulesId, { title: string; goal: string; sections: RulesSection[] }> = {
@@ -252,6 +253,43 @@ export const RULES: Record<RulesId, { title: string; goal: string; sections: Rul
           'Bets leave your balance when you put them down. A winning bet is paid and stays on the table until it loses or you press Clear. Odds and bets on a come number come back with their win.',
           'Place bets and hardways rest during a come-out roll: they cannot win or lose.',
           'Place 6, Place 8 and Lay odds take six for every five, so a 25 chip bets 30. That keeps the wins in whole numbers.',
+        ],
+      },
+    ],
+  },
+  bingo: {
+    title: 'Bingo',
+    goal: `Complete a line on your card before ${DRAWS} balls are out.`,
+    sections: [
+      {
+        title: 'A game',
+        points: [
+          `Pick a chip: that is the price of one card, from ${BINGO_MIN}. Then choose 1 to ${MAX_CARDS} cards and press Play.`,
+          `${DRAWS} of the 75 balls are drawn, one by one. Your numbers are marked for you, and the star in the middle is free.`,
+          'Press Skip to see the result at once. It changes nothing about the balls.',
+          'You keep your cards for the next game. New cards gives you other numbers.',
+        ],
+      },
+      {
+        title: 'The card',
+        points: [
+          'B holds 1 to 15, I 16 to 30, N 31 to 45, G 46 to 60 and O 61 to 75.',
+          'A line is five in a row: across, down or corner to corner.',
+          'A blinking number is the last one you need for a line or the four corners.',
+        ],
+      },
+      {
+        title: 'Prizes, times the price of the card',
+        rows: BINGO_PRIZES.map(({ id, name, pays }): [string, string] => [
+          name,
+          `${pays} times${id === 'cross' ? '. Both lines from corner to corner' : ''}`,
+        ]),
+      },
+      {
+        title: 'Good to know',
+        points: [
+          'Each card is paid once, for its best pattern. The prize includes what the card cost, so 1 line at 25 pays 50 and wins you 25.',
+          'Every card plays against the same balls. More cards means more chances, not better odds for each one.',
         ],
       },
     ],

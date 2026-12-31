@@ -8,7 +8,7 @@ import { formatMoney } from '@/lib/poker/format';
 import { BUY_IN } from '@/lib/poker/gameEngine';
 import { isSeated, usePokerStore } from '@/stores/pokerStore';
 import { isBroke, useWalletStore } from '@/stores/walletStore';
-import { BaccaratLogo, BlackjackLogo, CrapsLogo, PokerLogo, RouletteLogo, SlotsLogo } from './GameLogos';
+import { BaccaratLogo, BingoLogo, BlackjackLogo, CrapsLogo, PokerLogo, RouletteLogo, SlotsLogo } from './GameLogos';
 import { OutOfMoney } from './OutOfMoney';
 
 const games = [
@@ -52,6 +52,13 @@ const games = [
     Logo: SlotsLogo,
     name: 'Slots',
     details: ['5 reels', '10 lines', 'Wilds', 'Free spins'],
+    buyIn: 0,
+  },
+  {
+    href: '/bingo',
+    Logo: BingoLogo,
+    name: 'Bingo',
+    details: ['75 balls', '1 to 4 cards', 'Lines', 'Corners', 'Big X'],
     buyIn: 0,
   },
 ];
@@ -110,12 +117,12 @@ export function GameList() {
           const resume = hydrated && inPlay?.href === game.href;
           const locked = hydrated && balance < game.buyIn && !seated;
           return (
-            <li key={game.href} className="min-w-0 md:last:odd:col-span-2">
+            <li key={game.href} className="min-w-0 md:last:odd:col-span-2 [@media(max-height:600px)_and_(min-width:560px)]:last:odd:col-span-2">
               <Card href={locked ? null : game.href}>
                 <game.Logo className="size-16 shrink-0 transition duration-200 group-hover:scale-105 sm:size-[72px] [@media(max-height:600px)]:size-11" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-2xl leading-none font-bold sm:text-3xl [@media(max-height:600px)]:text-xl">{game.name}</span>
-                  <span className="mt-1 block text-sm text-[#a89b86]">
+                  <span className="mt-1 block text-sm text-[#a89b86] [@media(max-height:600px)_and_(min-width:560px)_and_(max-width:767px)]:hidden">
                     {game.details.map((detail, i) => (
                       <span key={detail}>
                         <span className="whitespace-nowrap">
