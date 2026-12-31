@@ -34,6 +34,8 @@ The site passes everything under `/api` on to the backend. Set `API_URL` if that
 | `POST /api/auth/login` | `login` (username or email), `password` |
 | `POST /api/auth/logout` | Ends the session |
 | `GET /api/auth/me` | The signed-in account, or `null` |
+| `POST /api/account` | `username`, `email`. Changes the signed-in account |
+| `POST /api/account/password` | `currentPassword`, `newPassword`. Signs out every other device |
 
 Signing in sets an HttpOnly session cookie; sessions are kept in the database. Every POST must send the value of
 the `XSRF-TOKEN` cookie in the header `X-XSRF-TOKEN`.

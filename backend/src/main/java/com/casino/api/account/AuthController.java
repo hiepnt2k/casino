@@ -3,10 +3,7 @@ package com.casino.api.account;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -27,16 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     record RegisterRequest(
-            @NotBlank(message = "Choose a username.")
-            @Pattern(regexp = "|[A-Za-z0-9_]{3,20}", message = "Use 3 to 20 letters, numbers or underscores.")
-            String username,
-            @NotBlank(message = "Enter your email.")
-            @Size(max = 254, message = "This email is too long.")
-            @Email(regexp = "|[^@\\s]+@[^@\\s]+\\.[^@\\s]+", message = "This does not look like an email.")
-            String email,
-            @NotBlank(message = "Choose a password.")
-            @Size(min = 8, message = "Use at least 8 characters.")
-            String password) {
+            @Rules.Username String username, @Rules.EmailAddress String email, @Rules.NewPassword String password) {
     }
 
     record LoginRequest(

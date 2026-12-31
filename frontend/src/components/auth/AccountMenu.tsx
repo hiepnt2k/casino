@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useMoneyInPlay } from '@/hooks/useMoneyInPlay';
 import type { Account } from '@/lib/auth/api';
 import { useAccountStore } from '@/stores/accountStore';
 import { GOLD, focus } from '../tableButtons';
+
+const item = `flex min-h-11 w-full cursor-pointer items-center rounded-xl px-3 text-left text-sm font-bold text-[#e7dcc8] transition hover:bg-[#e4c36a]/15 hover:text-[#f0d78c] disabled:opacity-50 ${focus}`;
 
 /** Who is signed in. Opens to the account's details and the way out. */
 export function AccountMenu({ account }: { account: Account }) {
@@ -75,15 +78,18 @@ export function AccountMenu({ account }: { account: Account }) {
 
       {open && (
         <div className="absolute top-full right-0 mt-2 w-60 rounded-2xl border border-[#e4c36a]/35 bg-[#12141b] p-2 shadow-[0_18px_44px_rgba(0,0,0,0.6)]">
-          <div className="px-3 pt-2 pb-3">
+          <div className="mb-2 border-b border-[#e4c36a]/15 px-3 pt-2 pb-3">
             <p className="truncate font-bold text-[#f6f1e7]">{account.username}</p>
             <p className="mt-0.5 truncate text-sm text-[#a89b86]">{account.email}</p>
           </div>
+          <Link href="/profile" className={item}>
+            Profile
+          </Link>
           <button
             type="button"
             disabled={leaving}
             onClick={leave}
-            className={`min-h-11 w-full cursor-pointer rounded-xl bg-white/5 px-3 text-left text-sm font-bold text-[#e7dcc8] transition hover:bg-[#e4c36a]/15 hover:text-[#f0d78c] disabled:opacity-50 ${focus}`}
+            className={item}
           >
             {leaving ? 'Signing out…' : 'Sign out'}
           </button>

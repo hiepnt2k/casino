@@ -32,14 +32,39 @@ class AccountService implements UserDetailsService {
     /** The account and its wallet are made together or not at all. */
     @Transactional
     Account register(String username, String email, String password) {
-        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new FieldException(HttpStatus.BAD_REQUEST, "password", "This password is too long.");
+        var account = save(new Account(username, email, hash("password", password)));
+        wallets.open(account.getId());
+        return account;
+    }
+
+    @Transactional
+    Account update(long id, String username, String email) {
+        var account = accounts.findById(id).orElseThrow();
+        account.setUsername(username);
+        account.setEmail(email);
+        return save(account);
+    }
+
+    @Transactional
+    void changePassword(long id, String current, String next) {
+        var account = accounts.findById(id).orElseThrow();
+        if (!encoder.matches(current, account.getPasswordHash())) {
+            throw new FieldException(HttpStatus.BAD_REQUEST, "currentPassword", "This is not your current password.");
         }
+        account.setPasswordHash(hash("newPassword", next));
+    }
+
+    private String hash(String field, String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new FieldException(HttpStatus.BAD_REQUEST, field, "This password is too long.");
+        }
+        return encoder.encode(password);
+    }
+
+    /** The unique indexes decide, so two people cannot take the same name at the same moment. */
+    private Account save(Account account) {
         try {
-            // The unique indexes decide, so two people cannot take the same name at the same moment.
-            var account = accounts.saveAndFlush(new Account(username, email, encoder.encode(password)));
-            wallets.open(account.getId());
-            return account;
+            return accounts.saveAndFlush(account);
         } catch (DataIntegrityViolationException exception) {
             var cause = String.valueOf(exception.getMostSpecificCause().getMessage());
             if (cause.contains("accounts_username_key")) {
