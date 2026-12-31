@@ -51,7 +51,7 @@ class WalletController {
 
     @PostMapping("/refill")
     ApiResponse<WalletView> refill(@AuthenticationPrincipal UserDetails user) {
-        return ApiResponse.of(new WalletView(wallets.refill(idOf(user))));
+        return new ApiResponse<>("Your wallet is topped up.", new WalletView(wallets.refill(idOf(user))));
     }
 
     private static long idOf(UserDetails user) {

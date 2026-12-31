@@ -72,7 +72,7 @@ export function GameList() {
   return (
     <>
       {hydrated && isBroke(balance) && (
-        <div className="mt-5">
+        <div className="mt-5 empty:hidden">
           <OutOfMoney />
         </div>
       )}

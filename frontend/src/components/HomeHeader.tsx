@@ -1,12 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useHydrated } from '@/hooks/useHydrated';
+import { useMoneyInPlay } from '@/hooks/useMoneyInPlay';
 import { formatMoney } from '@/lib/poker/format';
 import { useAccountStore } from '@/stores/accountStore';
+import { showError, showToast } from '@/stores/toastStore';
 import { useWalletStore } from '@/stores/walletStore';
+import { refillWallet } from '@/stores/walletSync';
 import { AccountMenu } from './auth/AccountMenu';
-import { PLAIN, focus } from './tableButtons';
+import { GOLD, PLAIN, focus } from './tableButtons';
 
 /** The bar over the pages outside the games: the house on the left, the player and their money on the right. */
 export function HomeHeader() {
@@ -26,11 +30,12 @@ export function HomeHeader() {
 
         {mine && (
           <div className="flex h-11 min-w-0 items-center rounded-full border border-[#e4c36a]/40 bg-[rgba(16,18,24,0.85)]">
-            <span className="flex items-center gap-2 pr-3.5 pl-4">
+            <span className="flex items-center gap-2 pl-4">
               <WalletIcon />
               <span className="sr-only">Balance</span>
               <span className="text-lg leading-none font-extrabold text-[#f0d78c] tabular-nums">{formatMoney(balance)}</span>
             </span>
+            <TopUp />
             {account && <AccountMenu account={account} />}
           </div>
         )}
@@ -41,6 +46,37 @@ export function HomeHeader() {
         )}
       </div>
     </header>
+  );
+}
+
+/** Asks for new money. The server decides, and says why if there is none. */
+function TopUp() {
+  const inPlay = useMoneyInPlay();
+  const [busy, setBusy] = useState(false);
+
+  const refill = async () => {
+    if (inPlay) {
+      showToast(`You still have money in ${inPlay.name}. Finish there first.`);
+      return;
+    }
+    setBusy(true);
+    await refillWallet().catch(showError);
+    setBusy(false);
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label="Top up"
+      title="Top up"
+      disabled={busy}
+      onClick={refill}
+      className={`mr-2 ml-2.5 grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition hover:brightness-110 active:translate-y-px disabled:opacity-50 ${GOLD} ${focus}`}
+    >
+      <svg viewBox="0 0 12 12" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+        <path d="M6 1.5v9M1.5 6h9" />
+      </svg>
+    </button>
   );
 }
 

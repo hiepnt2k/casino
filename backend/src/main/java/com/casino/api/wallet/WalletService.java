@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WalletService {
 
-    /** The same numbers as in frontend/src/stores/walletStore.ts. */
     static final BigDecimal STARTING_BALANCE = new BigDecimal("20000.00");
+    /** The same number as in frontend/src/stores/walletStore.ts. */
     private static final BigDecimal BROKE_BELOW = BigDecimal.TEN;
 
     private final JdbcClient jdbc;
@@ -55,7 +55,7 @@ public class WalletService {
     BigDecimal refill(long accountId) {
         var balance = lock(accountId);
         if (balance.compareTo(BROKE_BELOW) >= 0) {
-            return balance;
+            throw new ApiException(HttpStatus.CONFLICT, "You can top up once your balance is below $" + BROKE_BELOW + ".");
         }
         return write(accountId, UUID.randomUUID(), "refill", STARTING_BALANCE.subtract(balance), STARTING_BALANCE);
     }

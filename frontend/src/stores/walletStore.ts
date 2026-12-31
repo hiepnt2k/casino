@@ -4,7 +4,7 @@ import type { Change } from '@/lib/wallet/api';
 
 // The starting money comes from the server only, see WalletService.java.
 // export const STARTING_BALANCE = 20_000;
-/** Below this no slot spin is affordable, so the house offers a fresh start. The server uses the same number. */
+/** Below this no slot spin is affordable. */
 const BROKE_BELOW = 10;
 
 interface WalletStore {

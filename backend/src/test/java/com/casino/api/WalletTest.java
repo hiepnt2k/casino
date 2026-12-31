@@ -89,7 +89,10 @@ class WalletTest extends ApiTest {
     void refillsOnlyAnEmptyWallet() throws Exception {
         var browser = player("alice");
         browser.post(CHANGES, change("-19990"));
-        assertThat(browser.post("/api/wallet/refill", "").body()).contains("\"balance\":10.00}");
+        var refused = browser.post("/api/wallet/refill", "");
+        assertThat(refused.statusCode()).isEqualTo(409);
+        assertThat(refused.body()).contains("You can top up once your balance is below $10.");
+        assertThat(browser.get("/api/wallet").body()).contains("\"balance\":10.00}");
         browser.post(CHANGES, change("-7.5"));
         assertThat(browser.post("/api/wallet/refill", "").body()).contains("\"balance\":20000.00}");
         ledgerAddsUp();

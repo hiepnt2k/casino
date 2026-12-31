@@ -74,7 +74,7 @@ Guests have no money: they have to sign in to play.
 | --- | --- |
 | `GET /api/wallet` | The balance |
 | `POST /api/wallet/changes` | `id` (a UUID), `amount` (negative for a bet). The same id counts once |
-| `POST /api/wallet/refill` | Back to 20,000, only for a balance below 10 |
+| `POST /api/wallet/refill` | Back to 20,000, only for a balance below 10, otherwise 409. The + in the header |
 
 The games still run in the browser, so the server believes the wins it is told. Fine for play money, not for real money.
 

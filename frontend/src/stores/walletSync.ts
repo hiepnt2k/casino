@@ -66,12 +66,11 @@ export const refreshWallet = () =>
     if (wallet.getState().owner !== null) adopt(await fetchBalance());
   });
 
-/** A fresh start for an empty wallet. Only the server hands out money. */
+/** Asks the server for new money, which it only gives to an empty wallet. */
 export const refillWallet = () =>
   inLane(async () => {
-    if (wallet.getState().owner === null) return;
     await sendAll();
-    adopt(await requestRefill());
+    if (wallet.getState().owner !== null) adopt(await requestRefill());
   });
 
 function reset<T>(store: { getInitialState: () => T; setState: (state: T, replace: true) => void }) {
