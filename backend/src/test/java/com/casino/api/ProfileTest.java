@@ -28,8 +28,9 @@ class ProfileTest extends ApiTest {
         var answer = browser.post("/api/account", details("Alicia", "alicia@example.com"));
         assertThat(answer.statusCode()).isEqualTo(200);
         assertThat(answer.body()).contains("\"username\":\"Alicia\"", "\"email\":\"alicia@example.com\"");
-        assertThat(browser.get("/api/auth/me").body()).isEqualTo(answer.body());
-        assertThat(browser.get("/api/wallet").body()).isEqualTo("{\"balance\":20000.00}");
+        assertThat(answer.body()).startsWith("{\"message\":\"Your changes are saved.\",\"data\":{");
+        assertThat(browser.get("/api/auth/me").body()).contains("\"username\":\"Alicia\"", "\"email\":\"alicia@example.com\"");
+        assertThat(browser.get("/api/wallet").body()).contains("\"balance\":20000.00}");
 
         assertThat(visitor().post("/api/auth/login", login("alicia", "correct horse")).statusCode()).isEqualTo(200);
         assertThat(visitor().post("/api/auth/login", login("alice", "correct horse")).statusCode()).isEqualTo(401);
@@ -71,10 +72,12 @@ class ProfileTest extends ApiTest {
         var bob = visitor();
         bob.post("/api/auth/register", account("Bob", "bob@example.com", "correct horse"));
 
-        assertThat(browser.post(PASSWORD, passwords("correct horse", "battery staple")).statusCode()).isEqualTo(204);
+        var changed = browser.post(PASSWORD, passwords("correct horse", "battery staple"));
+        assertThat(changed.statusCode()).isEqualTo(200);
+        assertThat(changed.body()).isEqualTo("{\"message\":\"Your password is changed.\",\"data\":null}");
 
         assertThat(browser.get("/api/auth/me").body()).contains("Alice");
-        assertThat(elsewhere.get("/api/auth/me").body()).isEqualTo("{\"account\":null}");
+        assertThat(elsewhere.get("/api/auth/me").body()).contains("\"account\":null");
         assertThat(bob.get("/api/auth/me").body()).contains("Bob");
         assertThat(visitor().post("/api/auth/login", login("alice", "correct horse")).statusCode()).isEqualTo(401);
         assertThat(visitor().post("/api/auth/login", login("alice", "battery staple")).statusCode()).isEqualTo(200);

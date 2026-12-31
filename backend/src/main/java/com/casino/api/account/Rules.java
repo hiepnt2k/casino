@@ -24,7 +24,7 @@ final class Rules {
 
     @NotBlank(message = "Enter your email.")
     @Size(max = 254, message = "This email is too long.")
-    @Email(regexp = "|[^@\\s]+@[^@\\s]+\\.[^@\\s]+", message = "This does not look like an email.")
+    @Email(regexp = "|[^@\\s\\x00]+@[^@\\s\\x00]+\\.[^@\\s\\x00]+", message = "This does not look like an email.")
     @Constraint(validatedBy = {})
     @Retention(RetentionPolicy.RUNTIME)
     @interface EmailAddress {

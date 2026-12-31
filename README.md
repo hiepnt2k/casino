@@ -40,6 +40,31 @@ The site passes everything under `/api` on to the backend. Set `API_URL` if that
 Signing in sets an HttpOnly session cookie; sessions are kept in the database. Every POST must send the value of
 the `XSRF-TOKEN` cookie in the header `X-XSRF-TOKEN`.
 
+## Answers
+
+Every success has the same shape. `message` is a text for the player, `data` is what was asked for, or `null`:
+
+```json
+{ "message": "Your password is changed.", "data": null }
+```
+
+In the code, return an `ApiResponse` from `common/`. The tables here list what is in `data`.
+
+## Errors
+
+Every refusal is a problem document (`application/problem+json`), also from Spring itself, from the security filters and
+when the database is down:
+
+```json
+{ "status": 409, "title": "Conflict", "detail": "This username is taken.", "errors": { "username": "This username is taken." } }
+```
+
+`detail` is a text for the player, `errors` says what is wrong with single fields. In the code, throw `ApiException` or
+`FieldException` from `common/`; `ApiErrors` does the rest. Anything unexpected becomes a 500 and its cause is only logged.
+
+For any failed call, use `showError(error)` from `stores/toastStore.ts`: it shows `detail` in a toast. Forms also show
+`errors` below the fields. A `fetch` never goes past `lib/api.ts`, which turns every failure into an `ApiError`.
+
 ## Wallets
 
 Every account has one row in `wallet` and starts with 20,000. `wallet_change` lists everything that happened to it.

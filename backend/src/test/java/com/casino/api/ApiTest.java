@@ -74,7 +74,7 @@ abstract class ApiTest {
 
     Browser visitor() throws Exception {
         var browser = new Browser();
-        assertThat(browser.get("/api/auth/me").body()).isEqualTo("{\"account\":null}");
+        assertThat(browser.get("/api/auth/me").body()).contains("\"account\":null");
         return browser;
     }
 

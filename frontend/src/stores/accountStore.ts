@@ -8,7 +8,7 @@ interface AccountStore {
   account: Account | null | undefined;
   /** Seats an account at the tables, with its own wallet. */
   enter: (account: Account | null) => Promise<void>;
-  /** Asks the server who is signed in. False when a signed-in player's server does not answer. */
+  /** Asks the server who is signed in. False when it does not answer. */
   load: () => Promise<boolean>;
   signOut: () => Promise<void>;
 }
@@ -26,10 +26,9 @@ export const useAccountStore = create<AccountStore>()((set, get) => ({
       return true;
     } catch {
       // A player keeps playing with the balance known here until the server is back.
-      if (useWalletStore.getState().owner !== null) return false;
-      // The pages open without an account too, only without money.
-      set({ account: null });
-      return true;
+      // Anyone else gets the pages as a guest until then.
+      if (useWalletStore.getState().owner === null) set({ account: null });
+      return false;
     }
   },
   signOut: async () => {

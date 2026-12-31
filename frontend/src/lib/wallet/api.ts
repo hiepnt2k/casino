@@ -11,8 +11,8 @@ export interface Change {
 }
 
 export const fetchBalance = async () => (await get<Wallet>('wallet')).balance;
-export const sendChange = async (change: Change) => (await post<Wallet>('wallet/changes', change)).balance;
-export const requestRefill = async () => (await post<Wallet>('wallet/refill')).balance;
+export const sendChange = async (change: Change) => (await post<Wallet>('wallet/changes', change)).data.balance;
+export const requestRefill = async () => (await post<Wallet>('wallet/refill')).data.balance;
 
 /** Like crypto.randomUUID, which is missing when a phone opens the site over plain http. */
 export function createId(): string {

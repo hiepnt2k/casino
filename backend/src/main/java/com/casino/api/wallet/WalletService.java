@@ -1,6 +1,7 @@
 package com.casino.api.wallet;
 
-import com.casino.api.account.FieldException;
+import com.casino.api.common.ApiException;
+import com.casino.api.common.FieldException;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,8 @@ public class WalletService {
     }
 
     BigDecimal balance(long accountId) {
-        return jdbc.sql("select balance from wallet where account_id = ?").param(accountId).query(BigDecimal.class).single();
+        return jdbc.sql("select balance from wallet where account_id = ?").param(accountId)
+                .query(BigDecimal.class).optional().orElseThrow(ApiException::signedOut);
     }
 
     /** Adds a win or takes a bet. Answers with the balance, also when this change was already made before. */
@@ -60,7 +62,7 @@ public class WalletService {
 
     private BigDecimal lock(long accountId) {
         return jdbc.sql("select balance from wallet where account_id = ? for update")
-                .param(accountId).query(BigDecimal.class).single();
+                .param(accountId).query(BigDecimal.class).optional().orElseThrow(ApiException::signedOut);
     }
 
     private BigDecimal write(long accountId, UUID id, String kind, BigDecimal amount, BigDecimal next) {

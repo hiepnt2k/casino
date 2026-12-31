@@ -13,14 +13,16 @@ class AuthTest extends ApiTest {
         var browser = visitor();
         var created = browser.post("/api/auth/register", ALICE);
         assertThat(created.statusCode()).isEqualTo(201);
-        assertThat(created.body()).contains("\"username\":\"Alice\"").doesNotContain("assword");
+        assertThat(created.body()).contains("\"message\":\"Your account is ready.\"", "\"username\":\"Alice\"").doesNotContain("assword");
         assertThat(created.headers().allValues("set-cookie"))
                 .anySatisfy(cookie -> assertThat(cookie).startsWith("CASINO_SESSION=").contains("HttpOnly", "SameSite=Lax"));
         assertThat(browser.get("/api/auth/me").body()).contains("\"username\":\"Alice\"");
 
         var session = browser.cookie("CASINO_SESSION");
-        assertThat(browser.post("/api/auth/logout", "").statusCode()).isEqualTo(204);
-        assertThat(browser.get("/api/auth/me").body()).isEqualTo("{\"account\":null}");
+        var left = browser.post("/api/auth/logout", "");
+        assertThat(left.statusCode()).isEqualTo(200);
+        assertThat(left.body()).isEqualTo("{\"message\":\"You are signed out.\",\"data\":null}");
+        assertThat(browser.get("/api/auth/me").body()).contains("\"account\":null");
         assertThat(session).isNotNull();
         assertThat(jdbc.queryForObject("select count(*) from spring_session where principal_name is not null", Long.class)).isZero();
     }
@@ -42,7 +44,7 @@ class AuthTest extends ApiTest {
         assertThat(wrong.statusCode()).isEqualTo(401);
         assertThat(unknown.statusCode()).isEqualTo(401);
         assertThat(wrong.body()).isEqualTo(unknown.body());
-        assertThat(browser.get("/api/auth/me").body()).isEqualTo("{\"account\":null}");
+        assertThat(browser.get("/api/auth/me").body()).contains("\"account\":null");
     }
 
     @Test

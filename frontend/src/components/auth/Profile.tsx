@@ -30,9 +30,9 @@ export function Profile() {
   }, [account, router]);
 
   /** Signed out elsewhere, or the session ran out: ask again who this is, which leads to the sign-in page. */
-  const guarded = async (job: () => Promise<void>) => {
+  const guarded = async (job: () => Promise<string>) => {
     try {
-      await job();
+      return await job();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) await load();
       throw error;
@@ -63,9 +63,12 @@ export function Profile() {
           fields={DETAILS}
           values={{ username: account.username, email: account.email }}
           submit="Save changes"
-          done="Your changes are saved."
           onSubmit={({ username, email }) =>
-            guarded(async () => useAccountStore.setState({ account: await updateAccount({ username: username.trim(), email: email.trim() }) }))
+            guarded(async () => {
+              const { message, data } = await updateAccount({ username: username.trim(), email: email.trim() });
+              useAccountStore.setState({ account: data.account });
+              return message;
+            })
           }
         />
       </section>
@@ -76,8 +79,7 @@ export function Profile() {
         <FieldForm
           fields={PASSWORDS}
           submit="Change password"
-          done="Your password is changed."
-          onSubmit={({ currentPassword, newPassword }) => guarded(() => changePassword({ currentPassword, newPassword }))}
+          onSubmit={({ currentPassword, newPassword }) => guarded(async () => (await changePassword({ currentPassword, newPassword })).message)}
         />
       </section>
     </div>

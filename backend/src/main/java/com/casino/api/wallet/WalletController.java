@@ -1,5 +1,6 @@
 package com.casino.api.wallet;
 
+import com.casino.api.common.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
@@ -39,18 +40,18 @@ class WalletController {
     }
 
     @GetMapping
-    WalletView show(@AuthenticationPrincipal UserDetails user) {
-        return new WalletView(wallets.balance(idOf(user)));
+    ApiResponse<WalletView> show(@AuthenticationPrincipal UserDetails user) {
+        return ApiResponse.of(new WalletView(wallets.balance(idOf(user))));
     }
 
     @PostMapping("/changes")
-    WalletView change(@AuthenticationPrincipal UserDetails user, @Valid @RequestBody Change change) {
-        return new WalletView(wallets.change(idOf(user), change.id(), change.amount()));
+    ApiResponse<WalletView> change(@AuthenticationPrincipal UserDetails user, @Valid @RequestBody Change change) {
+        return ApiResponse.of(new WalletView(wallets.change(idOf(user), change.id(), change.amount())));
     }
 
     @PostMapping("/refill")
-    WalletView refill(@AuthenticationPrincipal UserDetails user) {
-        return new WalletView(wallets.refill(idOf(user)));
+    ApiResponse<WalletView> refill(@AuthenticationPrincipal UserDetails user) {
+        return ApiResponse.of(new WalletView(wallets.refill(idOf(user))));
     }
 
     private static long idOf(UserDetails user) {

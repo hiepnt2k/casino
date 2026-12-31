@@ -1,9 +1,11 @@
 package com.casino.api.account;
 
+import com.casino.api.common.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -28,7 +30,9 @@ class AuthController {
     }
 
     record LoginRequest(
-            @NotBlank(message = "Enter your username or email.") String login,
+            @NotBlank(message = "Enter your username or email.")
+            @Pattern(regexp = "[^\\x00]*", message = "This cannot be a username or email.")
+            String login,
             @NotBlank(message = "Enter your password.") String password) {
     }
 
@@ -54,19 +58,21 @@ class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    SessionView register(@Valid @RequestBody RegisterRequest body, HttpServletRequest request, HttpServletResponse response) {
+    ApiResponse<SessionView> register(
+            @Valid @RequestBody RegisterRequest body, HttpServletRequest request, HttpServletResponse response) {
         accounts.register(body.username(), body.email(), body.password());
-        return signIn(body.username(), body.password(), request, response);
+        return new ApiResponse<>("Your account is ready.", signIn(body.username(), body.password(), request, response));
     }
 
     @PostMapping("/login")
-    SessionView login(@Valid @RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
-        return signIn(body.login().strip(), body.password(), request, response);
+    ApiResponse<SessionView> login(
+            @Valid @RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
+        return new ApiResponse<>("You are signed in.", signIn(body.login().strip(), body.password(), request, response));
     }
 
     @GetMapping("/me")
-    SessionView me(@AuthenticationPrincipal UserDetails user) {
-        return user == null ? new SessionView(null) : view(user.getUsername());
+    ApiResponse<SessionView> me(@AuthenticationPrincipal UserDetails user) {
+        return ApiResponse.of(user == null ? new SessionView(null) : view(user.getUsername()));
     }
 
     private SessionView signIn(String login, String password, HttpServletRequest request, HttpServletResponse response) {

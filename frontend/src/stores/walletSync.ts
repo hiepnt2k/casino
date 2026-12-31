@@ -8,6 +8,7 @@ import { useCrapsStore } from './crapsStore';
 import { usePokerStore } from './pokerStore';
 import { useRouletteStore } from './rouletteStore';
 import { useSlotsStore } from './slotsStore';
+import { showToast } from './toastStore';
 import { cents, useWalletStore } from './walletStore';
 
 /**
@@ -50,6 +51,7 @@ async function sendAll() {
       // The same money was already spent in another tab. The server is right.
       const balance = await fetchBalance();
       wallet.setState({ sending: null, unsent: 0, balance });
+      showToast('Your balance changed in another tab, so it was corrected here.');
     }
   }
 }

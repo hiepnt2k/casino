@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMoneyInPlay } from '@/hooks/useMoneyInPlay';
 import type { Account } from '@/lib/auth/api';
 import { useAccountStore } from '@/stores/accountStore';
+import { showError } from '@/stores/toastStore';
 import { GOLD, focus } from '../tableButtons';
 
 const item = `flex min-h-11 w-full cursor-pointer items-center rounded-xl px-3 text-left text-sm font-bold text-[#e7dcc8] transition hover:bg-[#e4c36a]/15 hover:text-[#f0d78c] disabled:opacity-50 ${focus}`;
@@ -15,7 +16,6 @@ export function AccountMenu({ account }: { account: Account }) {
   const inPlay = useMoneyInPlay();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [failed, setFailed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -41,9 +41,8 @@ export function AccountMenu({ account }: { account: Account }) {
     // Tables are only kept in this tab, and cleared for the next player.
     if (inPlay && !window.confirm(`You still have money in ${inPlay.name}. Sign out and give it up?`)) return;
     setLeaving(true);
-    setFailed(false);
-    await signOut().catch(() => {
-      setFailed(true);
+    await signOut().catch((error) => {
+      showError(error);
       setLeaving(false);
     });
   };
@@ -93,11 +92,6 @@ export function AccountMenu({ account }: { account: Account }) {
           >
             {leaving ? 'Signing out…' : 'Sign out'}
           </button>
-          {failed && (
-            <p role="alert" className="px-3 pt-2 pb-1 text-sm text-[#f0a3a3]">
-              The server is not answering. Try again.
-            </p>
-          )}
         </div>
       )}
     </div>

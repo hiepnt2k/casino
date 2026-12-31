@@ -37,13 +37,13 @@ class WalletTest extends ApiTest {
     @Test
     void startsWithTwentyThousandAndKeepsChangesAcrossLogins() throws Exception {
         var browser = player("alice");
-        assertThat(browser.get("/api/wallet").body()).isEqualTo("{\"balance\":20000.00}");
-        assertThat(browser.post(CHANGES, change("-25")).body()).isEqualTo("{\"balance\":19975.00}");
-        assertThat(browser.post(CHANGES, change("37.5")).body()).isEqualTo("{\"balance\":20012.50}");
+        assertThat(browser.get("/api/wallet").body()).contains("\"balance\":20000.00}");
+        assertThat(browser.post(CHANGES, change("-25")).body()).contains("\"balance\":19975.00}");
+        assertThat(browser.post(CHANGES, change("37.5")).body()).contains("\"balance\":20012.50}");
 
         var elsewhere = visitor();
         elsewhere.post("/api/auth/login", login("alice", "correct horse"));
-        assertThat(elsewhere.get("/api/wallet").body()).isEqualTo("{\"balance\":20012.50}");
+        assertThat(elsewhere.get("/api/wallet").body()).contains("\"balance\":20012.50}");
         ledgerAddsUp();
     }
 
@@ -51,8 +51,8 @@ class WalletTest extends ApiTest {
     void aChangeSentTwiceCountsOnce() throws Exception {
         var browser = player("alice");
         var change = change("-100");
-        assertThat(browser.post(CHANGES, change).body()).isEqualTo("{\"balance\":19900.00}");
-        assertThat(browser.post(CHANGES, change).body()).isEqualTo("{\"balance\":19900.00}");
+        assertThat(browser.post(CHANGES, change).body()).contains("\"balance\":19900.00}");
+        assertThat(browser.post(CHANGES, change).body()).contains("\"balance\":19900.00}");
         ledgerAddsUp();
     }
 
@@ -60,8 +60,8 @@ class WalletTest extends ApiTest {
     void neverGoesBelowZero() throws Exception {
         var browser = player("alice");
         assertThat(browser.post(CHANGES, change("-20000.01")).statusCode()).isEqualTo(409);
-        assertThat(browser.get("/api/wallet").body()).isEqualTo("{\"balance\":20000.00}");
-        assertThat(browser.post(CHANGES, change("-20000")).body()).isEqualTo("{\"balance\":0.00}");
+        assertThat(browser.get("/api/wallet").body()).contains("\"balance\":20000.00}");
+        assertThat(browser.post(CHANGES, change("-20000")).body()).contains("\"balance\":0.00}");
         ledgerAddsUp();
     }
 
@@ -81,7 +81,7 @@ class WalletTest extends ApiTest {
         var statuses = bets.stream().map(CompletableFuture::join).toList();
         assertThat(statuses).filteredOn(status -> status == 200).hasSize(20);
         assertThat(statuses).filteredOn(status -> status == 409).hasSize(4);
-        assertThat(browser.get("/api/wallet").body()).isEqualTo("{\"balance\":0.00}");
+        assertThat(browser.get("/api/wallet").body()).contains("\"balance\":0.00}");
         ledgerAddsUp();
     }
 
@@ -89,9 +89,9 @@ class WalletTest extends ApiTest {
     void refillsOnlyAnEmptyWallet() throws Exception {
         var browser = player("alice");
         browser.post(CHANGES, change("-19990"));
-        assertThat(browser.post("/api/wallet/refill", "").body()).isEqualTo("{\"balance\":10.00}");
+        assertThat(browser.post("/api/wallet/refill", "").body()).contains("\"balance\":10.00}");
         browser.post(CHANGES, change("-7.5"));
-        assertThat(browser.post("/api/wallet/refill", "").body()).isEqualTo("{\"balance\":20000.00}");
+        assertThat(browser.post("/api/wallet/refill", "").body()).contains("\"balance\":20000.00}");
         ledgerAddsUp();
     }
 
@@ -102,8 +102,8 @@ class WalletTest extends ApiTest {
         var id = UUID.randomUUID();
         alice.post(CHANGES, change(id, "-500"));
         // The same id from someone else is another change.
-        assertThat(bob.post(CHANGES, change(id, "-1")).body()).isEqualTo("{\"balance\":19999.00}");
-        assertThat(alice.get("/api/wallet").body()).isEqualTo("{\"balance\":19500.00}");
+        assertThat(bob.post(CHANGES, change(id, "-1")).body()).contains("\"balance\":19999.00}");
+        assertThat(alice.get("/api/wallet").body()).contains("\"balance\":19500.00}");
         ledgerAddsUp();
     }
 
@@ -115,7 +115,7 @@ class WalletTest extends ApiTest {
         for (var amount : new String[] {"0.001", "1e12", "\"lots\"", "null"}) {
             assertThat(browser.post(CHANGES, change(amount)).statusCode()).as(amount).isEqualTo(400);
         }
-        assertThat(browser.get("/api/wallet").body()).isEqualTo("{\"balance\":20000.00}");
+        assertThat(browser.get("/api/wallet").body()).contains("\"balance\":20000.00}");
     }
 
     @Test

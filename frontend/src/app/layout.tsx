@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import { AccountSync } from '@/components/auth/AccountSync';
+import { Toaster } from '@/components/Toaster';
 import './globals.css';
 
 const manrope = Manrope({
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="h-dvh overflow-hidden bg-[#07080b] font-sans text-[#f6f1e7] antialiased">
         <AccountSync />
         {children}
+        <Toaster />
       </body>
     </html>
   );

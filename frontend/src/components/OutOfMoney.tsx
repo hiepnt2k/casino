@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { useMoneyInPlay } from '@/hooks/useMoneyInPlay';
 import { useAccountStore } from '@/stores/accountStore';
+import { showError } from '@/stores/toastStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { refillWallet } from '@/stores/walletSync';
 
@@ -12,7 +12,6 @@ const look =
 
 /** The way back in for an empty wallet: finish what is still in play, sign in, or start afresh. */
 export function OutOfMoney() {
-  const [failed, setFailed] = useState(false);
   const inPlay = useMoneyInPlay();
   const account = useAccountStore((s) => s.account);
   const mine = useWalletStore((s) => s.owner !== null);
@@ -32,13 +31,9 @@ export function OutOfMoney() {
       </Link>
     );
   }
-  const refill = () => {
-    setFailed(false);
-    refillWallet().catch(() => setFailed(true));
-  };
   return (
-    <button type="button" className={look} onClick={refill}>
-      {failed ? 'The server is not answering. Try again' : 'Start again'}
+    <button type="button" className={look} onClick={() => refillWallet().catch(showError)}>
+      Start again
     </button>
   );
 }

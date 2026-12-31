@@ -1,5 +1,7 @@
 package com.casino.api.account;
 
+import com.casino.api.common.ApiException;
+import com.casino.api.common.FieldException;
 import com.casino.api.wallet.WalletService;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -39,7 +41,7 @@ class AccountService implements UserDetailsService {
 
     @Transactional
     Account update(long id, String username, String email) {
-        var account = accounts.findById(id).orElseThrow();
+        var account = accounts.findById(id).orElseThrow(ApiException::signedOut);
         account.setUsername(username);
         account.setEmail(email);
         return save(account);
@@ -47,7 +49,7 @@ class AccountService implements UserDetailsService {
 
     @Transactional
     void changePassword(long id, String current, String next) {
-        var account = accounts.findById(id).orElseThrow();
+        var account = accounts.findById(id).orElseThrow(ApiException::signedOut);
         if (!encoder.matches(current, account.getPasswordHash())) {
             throw new FieldException(HttpStatus.BAD_REQUEST, "currentPassword", "This is not your current password.");
         }

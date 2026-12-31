@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAccountStore } from '@/stores/accountStore';
+import { showToast } from '@/stores/toastStore';
 import { useWalletStore } from '@/stores/walletStore';
 import { refreshWallet, sendChanges } from '@/stores/walletSync';
 
@@ -12,12 +13,29 @@ const RETRY_MS = 5000;
 export function AccountSync() {
   useEffect(() => {
     let timer = 0;
+    let down = false;
+    const signedIn = () => useWalletStore.getState().owner !== null;
     const later = () => {
+      // Said once, not at every retry.
+      if (!down) {
+        showToast(
+          signedIn()
+            ? 'The server is not answering. You can keep playing in this tab: your money is saved once it is back.'
+            : 'The server is not answering. Signing in works again once it is back.',
+        );
+      }
+      down = true;
       window.clearTimeout(timer);
       timer = window.setTimeout(load, RETRY_MS);
     };
     const load = async () => {
-      if (!(await useAccountStore.getState().load())) later();
+      const before = signedIn();
+      if (!(await useAccountStore.getState().load())) {
+        later();
+        return;
+      }
+      down = false;
+      if (before && !signedIn()) showToast('You have been signed out. Please sign in again.');
     };
     const run = (job: () => Promise<void>) =>
       job().catch((error) => {
