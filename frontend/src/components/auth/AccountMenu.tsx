@@ -84,6 +84,9 @@ export function AccountMenu({ account }: { account: Account }) {
           <Link href="/profile" onClick={() => setOpen(false)} className={item}>
             Profile
           </Link>
+          <Link href="/history" onClick={() => setOpen(false)} className={item}>
+            Transactions
+          </Link>
           <button
             type="button"
             disabled={leaving}

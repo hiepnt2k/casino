@@ -15,9 +15,9 @@ export const useSlotsStore = create<SlotsStore>()(
   persist(
     (set) => ({
       game: createSlotsState(),
-      chooseBet: (bet) => set((s) => ({ game: playFromWallet(s.game, (g) => setBet(g, bet)) })),
-      spin: () => set((s) => ({ game: playFromWallet(s.game, startSpin) })),
-      stop: () => set((s) => ({ game: playFromWallet(s.game, finishSpin) })),
+      chooseBet: (bet) => set((s) => ({ game: playFromWallet('slots', s.game, (g) => setBet(g, bet)) })),
+      spin: () => set((s) => ({ game: playFromWallet('slots', s.game, startSpin) })),
+      stop: () => set((s) => ({ game: playFromWallet('slots', s.game, finishSpin) })),
     }),
     {
       name: 'casino-slots',

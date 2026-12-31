@@ -49,8 +49,8 @@ export const useBaccaratStore = create<BaccaratStore>()(
         }),
       undo: () => set((s) => ({ placed: s.placed.slice(0, -1) })),
       clear: () => set({ placed: [] }),
-      deal: () => set((s) => ({ game: playFromWallet(s.game, (g) => dealCoup(g, currentBets(s.placed))) })),
-      dealerMove: () => set((s) => ({ game: playFromWallet(s.game, coupStep) })),
+      deal: () => set((s) => ({ game: playFromWallet('baccarat', s.game, (g) => dealCoup(g, currentBets(s.placed))) })),
+      dealerMove: () => set((s) => ({ game: playFromWallet('baccarat', s.game, coupStep) })),
       changeBet: () =>
         set((s) => {
           const affordable = totalBet(currentBets(s.placed)) <= useWalletStore.getState().balance;

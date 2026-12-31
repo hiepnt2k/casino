@@ -99,6 +99,44 @@ class WalletTest extends ApiTest {
     }
 
     @Test
+    void listsWhatHappenedLatestFirst() throws Exception {
+        var browser = player("alice");
+        browser.post(CHANGES, "{\"id\":\"%s\",\"game\":\"slots\",\"amount\":-19995}".formatted(UUID.randomUUID()));
+        browser.post("/api/wallet/refill", "");
+        var body = browser.get(CHANGES).body();
+        assertThat(body).containsSubsequence(
+                "\"kind\":\"refill\",\"game\":null,\"amount\":19995.00,\"balance\":20000.00,\"at\":\"20",
+                "\"kind\":\"play\",\"game\":\"slots\",\"amount\":-19995.00,\"balance\":5.00",
+                "\"kind\":\"opening\",\"game\":null,\"amount\":20000.00,\"balance\":20000.00",
+                "\"next\":null");
+        // Nobody else sees it.
+        assertThat(player("bob").get(CHANGES).body()).contains("opening").doesNotContain("slots", "refill");
+        assertThat(visitor().get(CHANGES).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void listsLongHistoriesInPagesWithoutGapsOrRepeats() throws Exception {
+        var browser = player("alice");
+        for (int i = 1; i <= 104; i++) {
+            browser.post(CHANGES, change("-" + i));
+        }
+        var amounts = new ArrayList<String>();
+        var sizes = new ArrayList<Integer>();
+        String next = "";
+        while (next != null) {
+            var body = browser.get(CHANGES + next).body();
+            var found = java.util.regex.Pattern.compile("\"amount\":(-?\\d+)").matcher(body).results().map(m -> m.group(1)).toList();
+            amounts.addAll(found);
+            sizes.add(found.size());
+            var more = java.util.regex.Pattern.compile("\"next\":(\\d+)").matcher(body);
+            next = more.find() ? "?before=" + more.group(1) : null;
+        }
+        assertThat(sizes).containsExactly(50, 50, 5);
+        assertThat(amounts).doesNotHaveDuplicates().startsWith("-104", "-103").endsWith("-2", "-1", "20000");
+        ErrorTest.isProblem(browser.get(CHANGES + "?before=x"), 400, "");
+    }
+
+    @Test
     void everyoneHasTheirOwn() throws Exception {
         var alice = player("alice");
         var bob = player("bob");
@@ -118,6 +156,8 @@ class WalletTest extends ApiTest {
         for (var amount : new String[] {"0.001", "1e12", "\"lots\"", "null"}) {
             assertThat(browser.post(CHANGES, change(amount)).statusCode()).as(amount).isEqualTo(400);
         }
+        var unknown = browser.post(CHANGES, "{\"id\":\"%s\",\"game\":\"chess\",\"amount\":1}".formatted(UUID.randomUUID()));
+        assertThat(unknown.statusCode()).isEqualTo(400);
         assertThat(browser.get("/api/wallet").body()).contains("\"balance\":20000.00}");
     }
 

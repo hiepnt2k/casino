@@ -53,8 +53,8 @@ export const useRouletteStore = create<RouletteStore>()(
         }),
       undo: () => set((s) => ({ placed: s.placed.slice(0, -1) })),
       clear: () => set({ placed: [] }),
-      spin: () => set((s) => ({ game: playFromWallet(s.game, (g) => startSpin(g, betsOf(s.placed))) })),
-      stop: () => set((s) => ({ game: playFromWallet(s.game, finishSpin) })),
+      spin: () => set((s) => ({ game: playFromWallet('roulette', s.game, (g) => startSpin(g, betsOf(s.placed))) })),
+      stop: () => set((s) => ({ game: playFromWallet('roulette', s.game, finishSpin) })),
       changeBet: () =>
         set((s) => {
           const affordable = totalBet(betsOf(s.placed)) <= useWalletStore.getState().balance;

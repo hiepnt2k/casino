@@ -4,7 +4,9 @@ import com.casino.api.common.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -27,11 +30,19 @@ class WalletController {
     /** Negative for a bet, positive for a win. */
     record Change(
             @NotNull UUID id,
+            @Pattern(regexp = "poker|blackjack|baccarat|roulette|craps|slots|bingo", message = "There is no such game.")
+            String game,
             @NotNull @Digits(integer = 9, fraction = 2, message = "This is not an amount of money.") BigDecimal amount) {
     }
 
     record WalletView(BigDecimal balance) {
     }
+
+    /** Next is what to ask for to get the entries before these, or null at the end. */
+    record History(List<WalletService.Entry> entries, Long next) {
+    }
+
+    private static final int PAGE = 50;
 
     private final WalletService wallets;
 
@@ -44,9 +55,21 @@ class WalletController {
         return ApiResponse.of(new WalletView(wallets.balance(idOf(user))));
     }
 
+    @GetMapping("/changes")
+    ApiResponse<History> history(
+            @AuthenticationPrincipal UserDetails user, @RequestParam(defaultValue = "" + Long.MAX_VALUE) long before) {
+        // One more than shown tells whether there are more.
+        var entries = wallets.history(idOf(user), before, PAGE + 1);
+        if (entries.size() <= PAGE) {
+            return ApiResponse.of(new History(entries, null));
+        }
+        var shown = entries.subList(0, PAGE);
+        return ApiResponse.of(new History(shown, shown.getLast().seq()));
+    }
+
     @PostMapping("/changes")
     ApiResponse<WalletView> change(@AuthenticationPrincipal UserDetails user, @Valid @RequestBody Change change) {
-        return ApiResponse.of(new WalletView(wallets.change(idOf(user), change.id(), change.amount())));
+        return ApiResponse.of(new WalletView(wallets.change(idOf(user), change.id(), change.game(), change.amount())));
     }
 
     @PostMapping("/refill")

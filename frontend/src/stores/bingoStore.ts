@@ -28,9 +28,9 @@ export const useBingoStore = create<BingoStore>()(
       chooseCount: (count) =>
         set((s) => (s.game.phase === 'drawing' || count < 1 || count > MAX_CARDS ? s : { count, game: clearDraw(s.game) })),
       swapCards: () => set((s) => ({ game: newCards(s.game, s.count) })),
-      play: () => set((s) => ({ game: playFromWallet(s.game, (g) => startDraw(g, s.count, s.chip)) })),
-      next: () => set((s) => ({ game: playFromWallet(s.game, (g) => nextBall(g, s.count)) })),
-      skip: () => set((s) => ({ game: playFromWallet(s.game, (g) => finishDraw(g, s.count)) })),
+      play: () => set((s) => ({ game: playFromWallet('bingo', s.game, (g) => startDraw(g, s.count, s.chip)) })),
+      next: () => set((s) => ({ game: playFromWallet('bingo', s.game, (g) => nextBall(g, s.count)) })),
+      skip: () => set((s) => ({ game: playFromWallet('bingo', s.game, (g) => finishDraw(g, s.count)) })),
     }),
     {
       name: 'casino-bingo',

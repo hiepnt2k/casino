@@ -80,7 +80,7 @@ function TopUp() {
   );
 }
 
-function WalletIcon() {
+export function WalletIcon() {
   return (
     <svg
       viewBox="0 0 24 24"

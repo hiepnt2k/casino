@@ -46,7 +46,7 @@ export function AccountSync() {
     void load();
 
     const unsubscribe = useWalletStore.subscribe((now, before) => {
-      if (now.unsent !== 0 && now.unsent !== before.unsent) void run(sendChanges);
+      if (now.pending.length > before.pending.length) void run(sendChanges);
     });
     const back = () => {
       if (document.visibilityState === 'visible' && useAccountStore.getState().account) void run(refreshWallet);

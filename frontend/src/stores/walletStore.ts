@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Change } from '@/lib/wallet/api';
+import { createId, type Change, type Game } from '@/lib/wallet/api';
 
 // The starting money comes from the server only, see WalletService.java.
 // export const STARTING_BALANCE = 20_000;
@@ -12,13 +12,19 @@ interface WalletStore {
   owner: number | null;
   /** What the player can bet now, including changes the server has not confirmed yet. */
   balance: number;
-  /** Change on its way to the server. Kept until it is confirmed, so it can be sent again after a reload. */
-  sending: Change | null;
-  /** Sum of the changes made since then. */
-  unsent: number;
-  credit: (amount: number) => void;
+  /** Changes the server has not confirmed yet, oldest first. Kept so they can be sent again after a reload. */
+  pending: Change[];
+  credit: (amount: number, game: Game) => void;
   /** Takes the amount if the balance covers it. */
-  spend: (amount: number) => boolean;
+  spend: (amount: number, game: Game) => boolean;
+}
+
+/** What was saved before version 3: a change on its way, and the sum of those after it. */
+interface Before3 {
+  owner: number | null;
+  balance: number;
+  sending: Change | null;
+  unsent: number;
 }
 
 /** Whole cents, so that sums of halves and tenths stay exact. */
@@ -31,26 +37,32 @@ export const useWalletStore = create<WalletStore>()(
       owner: null,
       // balance: STARTING_BALANCE,
       balance: 0,
-      sending: null,
-      unsent: 0,
-      credit: (amount) =>
+      pending: [],
+      credit: (amount, game) => {
+        const change = { id: createId(), game, amount: cents(amount) };
+        if (change.amount === 0) return;
         set((s) => ({
-          balance: cents(s.balance + amount),
-          unsent: s.owner === null ? 0 : cents(s.unsent + amount),
-        })),
-      spend: (amount) => {
+          balance: cents(s.balance + change.amount),
+          pending: s.owner === null ? [] : [...s.pending, change],
+        }));
+      },
+      spend: (amount, game) => {
         if (get().balance < amount) return false;
-        get().credit(-amount);
+        get().credit(-amount, game);
         return true;
       },
     }),
     {
       name: 'casino-wallet',
-      version: 2,
-      // Guests used to get money from here. Only what belongs to an account is kept.
-      migrate: (saved) => ((saved as Partial<WalletStore>).owner ? (saved as WalletStore) : {}),
+      version: 3,
+      migrate: (saved) => {
+        const { owner, balance, sending, unsent } = saved as Partial<Before3>;
+        // Guests used to get money from here. Only what belongs to an account is kept.
+        if (!owner) return {};
+        return { owner, balance, pending: [...(sending ? [sending] : []), ...(unsent ? [{ id: createId(), amount: unsent }] : [])] };
+      },
       storage: createJSONStorage(() => window.sessionStorage),
-      partialize: ({ owner, balance, sending, unsent }) => ({ owner, balance, sending, unsent }),
+      partialize: ({ owner, balance, pending }) => ({ owner, balance, pending }),
     },
   ),
 );
@@ -63,11 +75,11 @@ export function isBroke(balance: number): boolean {
  * Runs one step of a game whose rules read and change `bankroll`, with the wallet as
  * that bankroll. The copy left in the game is only a leftover: always read the wallet.
  */
-export function playFromWallet<T extends { bankroll: number }>(game: T, step: (game: T) => T): T {
+export function playFromWallet<T extends { bankroll: number }>(name: Game, game: T, step: (game: T) => T): T {
   const { balance, credit } = useWalletStore.getState();
   const before = { ...game, bankroll: balance };
   const after = step(before);
   if (after === before) return game;
-  if (after.bankroll !== balance) credit(after.bankroll - balance);
+  if (after.bankroll !== balance) credit(after.bankroll - balance, name);
   return after;
 }

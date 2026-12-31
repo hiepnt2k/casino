@@ -34,14 +34,14 @@ export const usePokerStore = create<PokerStore>()(
       /** Moves the table on, and pays the human's prize the moment their place is settled. */
       const moveTo = (next: GameState) => {
         const finish = humanFinish(next);
-        if (finish && !humanFinish(get().game)) useWalletStore.getState().credit(finish.prize);
+        if (finish && !humanFinish(get().game)) useWalletStore.getState().credit(finish.prize, 'poker');
         set({ game: next });
       };
       return {
         game: createInitialState(),
         deal: () => {
           const { game } = get();
-          if (game.handNumber === 0 && !useWalletStore.getState().spend(BUY_IN)) return;
+          if (game.handNumber === 0 && !useWalletStore.getState().spend(BUY_IN, 'poker')) return;
           moveTo(startNewHand(game));
         },
         restart: () => set({ game: createInitialState() }),

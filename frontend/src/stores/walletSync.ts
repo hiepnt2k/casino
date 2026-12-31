@@ -1,6 +1,6 @@
 import { ApiError } from '@/lib/api';
 import type { Account } from '@/lib/auth/api';
-import { createId, fetchBalance, requestRefill, sendChange } from '@/lib/wallet/api';
+import { fetchBalance, requestRefill, sendChange } from '@/lib/wallet/api';
 import { useBaccaratStore } from './baccaratStore';
 import { useBingoStore } from './bingoStore';
 import { useBlackjackStore } from './blackjackStore';
@@ -29,28 +29,25 @@ function inLane<T>(job: () => Promise<T>): Promise<T> {
 
 /** Takes over what the server says. Changes it has not heard of yet still count on top. */
 function adopt(balance: number) {
-  wallet.setState((s) => ({ balance: cents(balance + s.unsent) }));
+  wallet.setState((s) => ({ balance: s.pending.reduce((sum, { amount }) => cents(sum + amount), balance) }));
 }
 
 async function sendAll() {
   for (;;) {
-    const { owner, sending, unsent } = wallet.getState();
-    if (owner === null) return;
-    if (!sending) {
-      if (unsent === 0) return;
-      wallet.setState({ sending: { id: createId(), amount: unsent }, unsent: 0 });
-      continue;
-    }
+    const { owner, pending } = wallet.getState();
+    const change = pending[0];
+    if (owner === null || !change) return;
     try {
-      const balance = await sendChange(sending);
-      wallet.setState({ sending: null });
+      const balance = await sendChange(change);
+      // More may have been added at the end meanwhile.
+      wallet.setState((s) => ({ pending: s.pending.slice(1) }));
       adopt(balance);
     } catch (error) {
       const refused = error instanceof ApiError && (error.status === 400 || error.status === 409);
       if (!refused) throw error;
       // The same money was already spent in another tab. The server is right.
       const balance = await fetchBalance();
-      wallet.setState({ sending: null, unsent: 0, balance });
+      wallet.setState({ pending: [], balance });
       showToast('Your balance changed in another tab, so it was corrected here.');
     }
   }
@@ -98,5 +95,5 @@ export const openWallet = (account: Account | null) =>
     }
     const balance = owner === null ? 0 : await fetchBalance();
     clearTables();
-    wallet.setState({ owner, balance, sending: null, unsent: 0 });
+    wallet.setState({ owner, balance, pending: [] });
   });

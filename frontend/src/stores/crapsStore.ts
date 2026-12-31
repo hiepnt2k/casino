@@ -41,20 +41,20 @@ export const useCrapsStore = create<CrapsStore>()(
       place: (id) =>
         set((s) => {
           const stake = stakeFor(s.game, id, s.chip);
-          const game = playFromWallet(s.game, (g) => putBet(g, id, stake));
+          const game = playFromWallet('craps', s.game, (g) => putBet(g, id, stake));
           return game === s.game ? s : { game, placed: [...s.placed, { id, stake }] };
         }),
       undo: () =>
         set((s) => {
           const last = s.placed.at(-1);
           if (!last) return s;
-          const game = playFromWallet(s.game, (g) => takeBack(g, last.id, last.stake));
+          const game = playFromWallet('craps', s.game, (g) => takeBack(g, last.id, last.stake));
           return { game, placed: s.placed.slice(0, -1) };
         }),
-      clear: () => set((s) => ({ game: playFromWallet(s.game, takeDownAll), placed: [] })),
-      repeat: () => set((s) => ({ game: playFromWallet(s.game, repeatBets), placed: [] })),
-      roll: () => set((s) => ({ game: playFromWallet(s.game, throwDice), placed: [] })),
-      land: () => set((s) => ({ game: playFromWallet(s.game, landDice) })),
+      clear: () => set((s) => ({ game: playFromWallet('craps', s.game, takeDownAll), placed: [] })),
+      repeat: () => set((s) => ({ game: playFromWallet('craps', s.game, repeatBets), placed: [] })),
+      roll: () => set((s) => ({ game: playFromWallet('craps', s.game, throwDice), placed: [] })),
+      land: () => set((s) => ({ game: playFromWallet('craps', s.game, landDice) })),
     }),
     {
       name: 'casino-craps',
