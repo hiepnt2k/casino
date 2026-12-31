@@ -8,7 +8,7 @@ import { useWalletStore } from '@/stores/walletStore';
 import { AccountMenu } from './auth/AccountMenu';
 import { PLAIN, focus } from './tableButtons';
 
-/** The bar over the home page: the house on the left, the player and their money on the right. */
+/** The bar over the pages outside the games: the house on the left, the player and their money on the right. */
 export function HomeHeader() {
   const hydrated = useHydrated();
   const account = useAccountStore((s) => s.account);
@@ -19,10 +19,10 @@ export function HomeHeader() {
   return (
     <header className="sticky top-0 z-20 shrink-0 border-b border-[#e4c36a]/20 bg-[rgba(9,11,16,0.72)] px-4 backdrop-blur-md sm:px-6">
       <div className="flex h-16 items-center justify-between gap-3 [@media(max-height:600px)]:h-13">
-        <span className="flex items-center gap-2.5">
+        <Link href="/" aria-label="Casino, all games" className={`flex items-center gap-2.5 rounded-lg ${focus}`}>
           <img src="/icon.svg" alt="" className="size-9 [@media(max-height:600px)]:size-8" />
           <span className="font-display text-2xl leading-none font-bold text-[#f6f1e7] max-[360px]:sr-only">Casino</span>
-        </span>
+        </Link>
 
         {mine && (
           <div className="flex h-11 min-w-0 items-center rounded-full border border-[#e4c36a]/40 bg-[rgba(16,18,24,0.85)]">

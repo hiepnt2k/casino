@@ -82,7 +82,7 @@ export function AccountMenu({ account }: { account: Account }) {
             <p className="truncate font-bold text-[#f6f1e7]">{account.username}</p>
             <p className="mt-0.5 truncate text-sm text-[#a89b86]">{account.email}</p>
           </div>
-          <Link href="/profile" className={item}>
+          <Link href="/profile" onClick={() => setOpen(false)} className={item}>
             Profile
           </Link>
           <button
