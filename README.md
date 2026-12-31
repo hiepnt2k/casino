@@ -1,26 +1,48 @@
 # Casino
 
-Web casino with Texas Hold'em, Blackjack and Slots. Built with Next.js and Tailwind CSS.
+Web casino with Texas Hold'em, Blackjack, Baccarat, Roulette, Craps, Slots and Bingo. All games share one wallet.
+
+| Folder | What it is |
+| --- | --- |
+| `frontend/` | The site: Next.js, React and Tailwind CSS |
+| `backend/` | Accounts: Spring Boot 4 on Java 21, with PostgreSQL |
 
 ## Run
 
+Backend, on port 8080. It needs Java 21 and Docker, and starts its own database on port 5436:
+
 ```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+Frontend, on port 3000. The games also work without the backend, only as a guest:
+
+```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-Open the URL Next prints (usually `http://localhost:3000`).
+The site passes everything under `/api` on to the backend. Set `API_URL` if that is not `http://localhost:8080`.
 
-## Features
+## Accounts
 
-- 6-max No-Limit Hold'em (starting stack 5000, blinds 25/50)
-- Full streets: preflop → flop → turn → river → showdown
-- Side pots and all-in runouts
-- AI uses Monte Carlo equity, pot odds, position, and tight-aggressive strategy
-- Showdown popup shows the winning hand and its best five cards
+| Request | What it does |
+| --- | --- |
+| `POST /api/auth/register` | `username`, `email`, `password`. Creates the account and signs in |
+| `POST /api/auth/login` | `login` (username or email), `password` |
+| `POST /api/auth/logout` | Ends the session |
+| `GET /api/auth/me` | The signed-in account, or `null` |
 
-## Controls
+Signing in sets an HttpOnly session cookie; sessions are kept in the database. Every POST must send the value of
+the `XSRF-TOKEN` cookie in the header `X-XSRF-TOKEN`.
 
-- **Deal / Next Hand** — start a hand
-- **Fold / Check / Call / Raise / All-in** — your actions
-- Raise slider sets bet size
+Tables are created by the files in `backend/src/main/resources/db/migration`. Never change one that has run: add a new file.
+
+Tests run against a real PostgreSQL in Docker: `cd backend && ./mvnw test`.
+
+## Going live
+
+Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` for the backend, and
+`COOKIE_SECURE=true` once the site is on https.

@@ -1,0 +1,15 @@
+# Database for development. The password is only for this machine: the port is not open to the network.
+name: casino
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: casino
+      POSTGRES_USER: casino
+      POSTGRES_PASSWORD: casino
+    ports:
+      - '127.0.0.1:5436:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+volumes:
+  postgres-data:

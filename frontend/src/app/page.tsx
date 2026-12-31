@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AccountMenu } from '@/components/auth/AccountMenu';
 import { GameList, HomeBalance } from '@/components/GameList';
 
 export const metadata: Metadata = {
@@ -22,8 +23,9 @@ export default function HomePage() {
       <div className="relative z-10 h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex min-h-full flex-col px-4 sm:px-6">
           {/* On short, wide enough screens the balance shares the title's row. */}
-          <header className="flex shrink-0 justify-end pt-3 pb-1 sm:pt-4 [@media(max-height:600px)_and_(min-width:480px)]:-mb-12">
+          <header className="flex shrink-0 items-center justify-end gap-3 pt-3 pb-1 sm:pt-4 [@media(max-height:600px)_and_(min-width:480px)]:-mb-12">
             <HomeBalance />
+            <AccountMenu />
           </header>
           <div className="m-auto w-full max-w-4xl py-4">
             <p className="text-[0.72rem] font-bold tracking-[0.16em] text-[#a89b86] uppercase">Casino</p>

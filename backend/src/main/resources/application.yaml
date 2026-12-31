@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: casino-api
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the tables; Hibernate only checks that they match.
+      ddl-auto: validate
+  session:
+    timeout: 14d
+    jdbc:
+      initialize-schema: never
+
+server:
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        name: CASINO_SESSION
+        http-only: true
+        same-site: lax
+        max-age: 14d
+        # Set to true wherever the site is served over https.
+        secure: ${COOKIE_SECURE:false}
