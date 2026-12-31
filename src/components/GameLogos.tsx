@@ -94,6 +94,28 @@ export function RouletteLogo({ className }: { className?: string }) {
   );
 }
 
+/** Two red dice showing six and five. */
+export function CrapsLogo({ className }: { className?: string }) {
+  const six = [-9, 0, 9].flatMap((y) => [[-8, y], [8, y]]);
+  const five = [[-9, -9], [9, -9], [0, 0], [-9, 9], [9, 9]];
+  return (
+    <svg viewBox="0 0 80 80" className={className} aria-hidden>
+      {[
+        { turn: 'translate(29 32) rotate(-14)', pips: six },
+        { turn: 'translate(51 51) rotate(12)', pips: five },
+      ].map(({ turn, pips }) => (
+        <g key={turn} transform={turn}>
+          <rect x="-18" y="-17" width="38" height="38" rx="7" fill="#000" opacity="0.35" />
+          <rect x="-19" y="-19" width="38" height="38" rx="7" fill="#c3202e" stroke="#f0a7a0" strokeWidth="1.2" />
+          {pips.map(([x, y]) => (
+            <circle key={`${x},${y}`} cx={x} cy={y} r="3.6" fill="#fffaf0" />
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 /** A slot machine showing three sevens. */
 export function SlotsLogo({ className }: { className?: string }) {
   return (

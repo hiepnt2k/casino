@@ -1,5 +1,7 @@
 import { MIN_BET as BACCARAT_MIN } from '@/lib/baccarat/engine';
 import { MIN_BET as BLACKJACK_MIN } from '@/lib/blackjack/engine';
+import { MAX_LAY } from '@/lib/craps/bets';
+import { MIN_BET as CRAPS_MIN } from '@/lib/craps/engine';
 import { formatMoney } from '@/lib/poker/format';
 import { BUY_IN, HANDS_PER_LEVEL } from '@/lib/poker/gameEngine';
 import { PRIZES } from '@/lib/poker/icm';
@@ -15,7 +17,7 @@ export interface RulesSection {
   keyboard?: boolean;
 }
 
-export type RulesId = 'poker' | 'blackjack' | 'baccarat' | 'roulette' | 'slots';
+export type RulesId = 'poker' | 'blackjack' | 'baccarat' | 'roulette' | 'craps' | 'slots';
 
 /** What the engines in src/lib really do. Change the text along with them. */
 export const RULES: Record<RulesId, { title: string; goal: string; sections: RulesSection[] }> = {
@@ -197,6 +199,60 @@ export const RULES: Record<RulesId, { title: string; goal: string; sections: Rul
       {
         title: 'Good to know',
         points: ['Zero is neither red nor black, even nor odd. When it comes up, those bets, dozens and columns all lose.'],
+      },
+    ],
+  },
+  craps: {
+    title: 'Craps',
+    goal: 'Bet on what two dice will do. The main bet, Pass Line, wins when the shooter does well.',
+    sections: [
+      {
+        title: 'Start here',
+        points: [
+          `Pick a chip, tap Pass Line and press Roll. The smallest bet is ${CRAPS_MIN}.`,
+          'This first throw is the come-out roll. 7 or 11 wins at once; 2, 3 or 12 loses at once.',
+          'Any other number becomes the point and gets the ON marker.',
+          'Keep rolling. Roll the point again and Pass wins. Roll a 7 first and it loses: that is “seven out”.',
+        ],
+      },
+      {
+        title: 'Bets that take a few rolls',
+        rows: [
+          ['Pass Line', '1 to 1. Stays down once there is a point'],
+          ['Don’t Pass', 'The opposite of Pass, 1 to 1. A 12 on the come-out roll is a push'],
+          ['Come, Don’t Come', 'Like Pass and Don’t Pass, but started while a point is on. The bet moves to the number rolled'],
+          ['Odds', 'Extra money behind Pass, with no house edge. Up to 3 times your bet on 4 or 10, 4 times on 5 or 9, 5 times on 6 or 8'],
+          ['Lay odds', `The same behind Don’t Pass, up to ${MAX_LAY} times your bet`],
+          ['Place 4 to 10', 'Your number must come before a 7. Tap the number'],
+          ['Hard 4, 6, 8, 10', 'The number must come as a pair, before a 7 and before it comes any other way'],
+        ],
+      },
+      {
+        title: 'Bets on the next roll only',
+        rows: [
+          ['Field', '3, 4, 9, 10, 11 pay 1 to 1, 2 pays 2 to 1, 12 pays 3 to 1'],
+          ['Any 7', '4 to 1'],
+          ['Craps: 2, 3 or 12', '7 to 1'],
+          ['Three or Eleven', '15 to 1'],
+          ['Two or Twelve', '30 to 1'],
+        ],
+      },
+      {
+        title: 'Longer bets pay',
+        rows: [
+          ['Pass odds', '2 to 1 on 4 or 10, 3 to 2 on 5 or 9, 6 to 5 on 6 or 8'],
+          ['Lay odds', '1 to 2 on 4 or 10, 2 to 3 on 5 or 9, 5 to 6 on 6 or 8'],
+          ['Place', '9 to 5 on 4 or 10, 7 to 5 on 5 or 9, 7 to 6 on 6 or 8'],
+          ['Hardways', '7 to 1 on 4 or 10, 9 to 1 on 6 or 8'],
+        ],
+      },
+      {
+        title: 'Good to know',
+        points: [
+          'Bets leave your balance when you put them down. A winning bet is paid and stays on the table until it loses or you press Clear. Odds and bets on a come number come back with their win.',
+          'Place bets and hardways rest during a come-out roll: they cannot win or lose.',
+          'Place 6, Place 8 and Lay odds take six for every five, so a 25 chip bets 30. That keeps the wins in whole numbers.',
+        ],
       },
     ],
   },

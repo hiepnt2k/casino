@@ -8,7 +8,7 @@ import { formatMoney } from '@/lib/poker/format';
 import { BUY_IN } from '@/lib/poker/gameEngine';
 import { isSeated, usePokerStore } from '@/stores/pokerStore';
 import { isBroke, useWalletStore } from '@/stores/walletStore';
-import { BaccaratLogo, BlackjackLogo, PokerLogo, RouletteLogo, SlotsLogo } from './GameLogos';
+import { BaccaratLogo, BlackjackLogo, CrapsLogo, PokerLogo, RouletteLogo, SlotsLogo } from './GameLogos';
 import { OutOfMoney } from './OutOfMoney';
 
 const games = [
@@ -38,6 +38,13 @@ const games = [
     Logo: RouletteLogo,
     name: 'Roulette',
     details: ['Single zero', 'Numbers', 'Splits', 'Dozens', 'Colours'],
+    buyIn: 0,
+  },
+  {
+    href: '/craps',
+    Logo: CrapsLogo,
+    name: 'Craps',
+    details: ['Pass Line', 'Come', 'Odds', 'Place'],
     buyIn: 0,
   },
   {
@@ -98,7 +105,7 @@ export function GameList() {
           <OutOfMoney />
         </div>
       )}
-      <ul className="mt-8 grid list-none gap-4 [@media(max-height:600px)]:mt-4 [@media(max-height:600px)]:gap-2 p-0 md:grid-cols-2">
+      <ul className="mt-8 grid list-none gap-4 [@media(max-height:600px)]:mt-4 [@media(max-height:600px)]:gap-2 p-0 md:grid-cols-2 [@media(max-height:600px)_and_(min-width:560px)]:grid-cols-2">
         {games.map((game) => {
           const resume = hydrated && inPlay?.href === game.href;
           const locked = hydrated && balance < game.buyIn && !seated;
@@ -107,7 +114,7 @@ export function GameList() {
               <Card href={locked ? null : game.href}>
                 <game.Logo className="size-16 shrink-0 transition duration-200 group-hover:scale-105 sm:size-[72px] [@media(max-height:600px)]:size-11" />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-display text-2xl leading-none font-bold sm:text-3xl">{game.name}</span>
+                  <span className="block font-display text-2xl leading-none font-bold sm:text-3xl [@media(max-height:600px)]:text-xl">{game.name}</span>
                   <span className="mt-1 block text-sm text-[#a89b86]">
                     {game.details.map((detail, i) => (
                       <span key={detail}>
